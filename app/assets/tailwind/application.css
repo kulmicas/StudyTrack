@@ -1,0 +1,283 @@
+/*
+ * StudyTrack UI foundation: Tailwind v4 (tailwindcss-rails, standalone binary) + RubyUI (shadcn port).
+ *
+ * Built into app/assets/builds/tailwind.css and linked by the foundation layout.
+ *
+ * Tokens: shadcn's semantic variables (background, card, primary, …) mapped to StudyTrack values,
+ * plus the course palette, gradients, shadows and motion. Use the Tailwind utilities they generate
+ * (bg-card, text-muted-foreground, bg-course-3-soft, shadow-card, duration-base, …) — no raw values.
+ */
+@import "tailwindcss";
+@import "../../../vendor/javascript/tw-animate-css.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Course palette classes are built at runtime ("bg-course-#{n}"), so the scanner can't see them. */
+@source inline("{bg,text,ring,border,fill,stroke,from,to}-course-{1,2,3,4,5,6,7,8}{,-soft,-ink}");
+
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url("/dm-sans-variable.woff2") format("woff2-variations"), url("/dm-sans-variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("/newsreader-variable.woff2") format("woff2-variations"), url("/newsreader-variable.woff2") format("woff2");
+}
+
+/*
+ * Values come from Mico's Figma "StudyTrack Planner" design (docs/design/figma-planner/). It is the
+ * approved visual source: cool grey canvas, white cards, dark aubergine sidebar, blue primary,
+ * yellow highlight, coral emphasis, DM Sans body with Newsreader display headings.
+ */
+:root {
+  --background: #f4f7fb;          /* canvas */
+  --foreground: #18212f;          /* ink */
+  --card: #ffffff;
+  --card-foreground: #18212f;
+  --popover: #ffffff;
+  --popover-foreground: #18212f;
+  --primary: #4664d9;             /* brand blue, 5.1:1 with white */
+  --primary-foreground: #ffffff;
+  --secondary: #edf1f6;
+  --secondary-foreground: #18212f;
+  --muted: #edf1f6;               /* chips, course initials */
+  --muted-foreground: #5f6a7d;    /* 5.6:1 on white, 5.1:1 on canvas, 4.8:1 on muted */
+  --accent: #edf1f6;              /* hover/selected background (shadcn meaning) */
+  --accent-foreground: #18212f;
+  --destructive: #dc2647;
+  --destructive-foreground: #ffffff;
+  --border: #dfe4ec;
+  --input: #d7dde7;
+  --ring: #4664d9;
+  --success-ink: #166534;
+  --warning-ink: #92400e;
+  --destructive-ink: #a83545;     /* overdue text on rose tints, ≥5.5:1 */
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+
+  /* Emphasis: coral eyebrows, today markers. Text-safe on white (4.9:1). */
+  --emphasis: #c8404f;
+  --emphasis-soft: #fff0f2;       /* past-due card */
+  --emphasis-border: #f2bec5;
+
+  /* Highlight: the yellow "Today" nav pill and self-evaluation card. */
+  --highlight: #f4c95d;
+  --highlight-foreground: #292334;
+  --highlight-border: #c39016;
+  --highlight-key: #fffdf7;       /* the key-cap tiles on the yellow card */
+
+  /* Dark aubergine sidebar. */
+  --sidebar: #2b2638;
+  --sidebar-foreground: #f6f2fb;
+  --sidebar-muted: #b9b1c8;       /* inactive nav, 7.1:1 */
+  --sidebar-label: #9e96ad;       /* section labels and meta, 5.2:1 */
+  --sidebar-raised: #393346;      /* Ask StudyTrack button */
+  --sidebar-primary: #f4c95d;
+  --sidebar-primary-foreground: #292334;
+  --sidebar-accent: #f4c95d;      /* active nav item */
+  --sidebar-accent-foreground: #292334;
+  --sidebar-border: #4b445c;
+  --sidebar-ring: #f4c95d;
+  --radius: 0.75rem;
+
+  /* Course palette: fill (bars, rings, dots) · soft (backgrounds) · ink (text on soft or white, AA ≥5.3:1).
+     1–4 are the Figma courses; 5–8 extend the set in the same key. */
+  --course-1: #e85d6a; --course-1-soft: #fdecee; --course-1-ink: #b02a3a;   /* coral */
+  --course-2: #19a7ce; --course-2-soft: #e2f5fa; --course-2-ink: #0b6a85;   /* cyan */
+  --course-3: #4664d9; --course-3-soft: #e9edfb; --course-3-ink: #2f47ad;   /* blue */
+  --course-4: #f4c95d; --course-4-soft: #fdf5df; --course-4-ink: #7f5a00;   /* yellow */
+  --course-5: #8b6fd8; --course-5-soft: #f0ecfb; --course-5-ink: #5a3fb0;   /* violet */
+  --course-6: #2fb37f; --course-6-soft: #e2f6ee; --course-6-ink: #16714d;   /* green */
+  --course-7: #f2884b; --course-7-soft: #fdede3; --course-7-ink: #a3471a;   /* orange */
+  --course-8: #d864a9; --course-8-soft: #fbe9f4; --course-8-ink: #982f6e;   /* magenta */
+
+  --chart-1: var(--course-1);
+  --chart-2: var(--course-2);
+  --chart-3: var(--course-3);
+  --chart-4: var(--course-4);
+  --chart-5: var(--course-5);
+}
+
+.dark {
+  --background: #0b0f19;
+  --foreground: #e6eaf2;
+  --card: #121826;
+  --card-foreground: #e6eaf2;
+  --popover: #151c2c;
+  --popover-foreground: #e6eaf2;
+  --primary: #8b80ff;
+  --primary-foreground: #0b0f19;
+  --secondary: #1b2335;
+  --secondary-foreground: #e6eaf2;
+  --muted: #1b2335;
+  --muted-foreground: #98a3b8;
+  --accent: #1b2335;
+  --accent-foreground: #e6eaf2;
+  --destructive: #f16a83;
+  --destructive-foreground: #0b0f19;
+  --border: #242d42;
+  --input: #2c3650;
+  --ring: #8b80ff;
+  --sidebar: #0f1421;
+  --sidebar-foreground: #e6eaf2;
+  --sidebar-accent: #1b2335;
+  --sidebar-accent-foreground: #e6eaf2;
+  --sidebar-border: #242d42;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success-ink: var(--success-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-destructive-ink: var(--destructive-ink);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-label: var(--sidebar-label);
+  --color-sidebar-raised: var(--sidebar-raised);
+  --color-emphasis: var(--emphasis);
+  --color-emphasis-soft: var(--emphasis-soft);
+  --color-emphasis-border: var(--emphasis-border);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-border: var(--highlight-border);
+  --color-highlight-key: var(--highlight-key);
+
+  --color-course-1: var(--course-1); --color-course-1-soft: var(--course-1-soft); --color-course-1-ink: var(--course-1-ink);
+  --color-course-2: var(--course-2); --color-course-2-soft: var(--course-2-soft); --color-course-2-ink: var(--course-2-ink);
+  --color-course-3: var(--course-3); --color-course-3-soft: var(--course-3-soft); --color-course-3-ink: var(--course-3-ink);
+  --color-course-4: var(--course-4); --color-course-4-soft: var(--course-4-soft); --color-course-4-ink: var(--course-4-ink);
+  --color-course-5: var(--course-5); --color-course-5-soft: var(--course-5-soft); --color-course-5-ink: var(--course-5-ink);
+  --color-course-6: var(--course-6); --color-course-6-soft: var(--course-6-soft); --color-course-6-ink: var(--course-6-ink);
+  --color-course-7: var(--course-7); --color-course-7-soft: var(--course-7-soft); --color-course-7-ink: var(--course-7-ink);
+  --color-course-8: var(--course-8); --color-course-8-soft: var(--course-8-soft); --color-course-8-ink: var(--course-8-ink);
+
+  --radius-sm: calc(var(--radius) - 4px);   /* 8px  chips, small controls */
+  --radius-md: calc(var(--radius) - 2px);   /* 10px inputs, buttons */
+  --radius-lg: var(--radius);               /* 12px menus, popovers */
+  --radius-xl: calc(var(--radius) + 4px);   /* 16px cards */
+  --radius-2xl: calc(var(--radius) + 8px);  /* 20px hero cards, sheets */
+}
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", ui-serif, Georgia, serif;   /* page titles, card headings, big numbers */
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  /* Layered soft shadows: a hairline for edges plus a wide, faint lift. */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px -2px rgb(15 23 42 / 0.05), 0 12px 24px -12px rgb(15 23 42 / 0.08);
+  --shadow-raised: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 20px -6px rgb(15 23 42 / 0.10), 0 24px 48px -24px rgb(15 23 42 / 0.14);
+  --shadow-key: 0 3px 0 rgb(32 38 49 / 0.14);                 /* key-cap tiles (self-evaluation) */
+  --shadow-highlight: 0 8px 20px rgb(105 78 8 / 0.16);         /* the yellow card */
+  --shadow-pop: 0 2px 4px rgb(15 23 42 / 0.06), 0 16px 40px -8px rgb(15 23 42 / 0.20);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+}
+
+/* Gradient set: bg-gradient-<name>. Use sparingly (hero numbers, highlights, chart fills). */
+@utility bg-gradient-brand { background-image: linear-gradient(135deg, #4664d9 0%, #19a7ce 100%); }
+@utility bg-gradient-dusk { background-image: linear-gradient(135deg, #8b6fd8 0%, #e85d6a 100%); }
+@utility bg-gradient-sunrise { background-image: linear-gradient(135deg, #f4c95d 0%, #f2884b 55%, #e85d6a 100%); }
+@utility bg-gradient-lagoon { background-image: linear-gradient(135deg, #19a7ce 0%, #4664d9 100%); }
+@utility bg-gradient-mist { background-image: linear-gradient(180deg, #ffffff 0%, #e9edfb 100%); }
+@utility text-gradient-brand { background-image: linear-gradient(135deg, #4664d9 0%, #2f47ad 100%); background-clip: text; color: transparent; }
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 2rem;
+  max-width: 1400px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv11", "ss03";
+  }
+  /* Numbers that change should not jiggle. */
+  time, [data-numeric] { font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Lucide icons from the `icon` helper: 16px by default; size-* utilities override. */
+@layer components {
+  .icon { width: 1rem; height: 1rem; flex: none; stroke-width: 1.85; }
+}
+
+/* Desktop: standalone links still get a 24px hit area (WCAG 2.2 target size). */
+@layer base {
+  :where(a.inline-flex, a.flex) { min-height: 1.5rem; }
+}
+
+/* Touch targets: shadcn sizes are desktop-dense (36px). On touch or narrow screens every control
+   grows to 44px, and containers that pin a height (tab lists, toggle groups) grow with them. */
+@layer base {
+  @media (pointer: coarse), (max-width: 40rem) {
+    :where(button, select, summary, [role="button"], [role="tab"], [role="menuitem"],
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])) {
+      min-height: 2.75rem;
+    }
+    :where(button, [role="button"]) { min-width: 2.75rem; }
+    :where([role="tablist"], [role="group"]) { height: auto; }
+    :where(a.inline-flex, a.flex) { min-height: 2.75rem; min-width: 2.75rem; }
+  }
+}

@@ -1,0 +1,10 @@
+<div class="flex items-start gap-3 rounded-xl border border-dashed border-input bg-card/60 p-4">
+  <span class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><%= icon icon_name, class: "size-4" %></span>
+  <div class="min-w-0">
+    <p class="text-sm font-semibold"><%= title %></p>
+    <p class="mt-0.5 text-sm text-muted-foreground"><%= body %></p>
+    <% if local_assigns[:action] %>
+      <div class="mt-2"><%= action %></div>
+    <% end %>
+  </div>
+</div>

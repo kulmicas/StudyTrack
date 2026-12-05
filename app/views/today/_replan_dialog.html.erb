@@ -1,0 +1,66 @@
+<%# "Re-plan today": what changed and roughly how much time is left, then the assistant re-sizes the
+    rest of today (agent_chats#replan) and the owner keeps adjusting in the chat. With the
+    assistant off it points to the manual plan editor. %>
+<% pill = "inline-flex min-h-8 cursor-pointer items-center rounded-full border border-input bg-card px-3.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring max-sm:min-h-11" %>
+<% field = "w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring" %>
+<%= render RubyUI::Dialog.new(class: "contents") do %>
+  <%= render RubyUI::DialogTrigger.new(class: "contents") do %>
+    <button type="button" aria-haspopup="dialog"
+            class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-[7px] bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-colors duration-fast hover:bg-primary/90 max-sm:h-11">
+      <%= icon "sparkles", class: "size-4" %>Re-plan today
+    </button>
+  <% end %>
+  <%= render RubyUI::DialogContent.new(size: :sm, id: "replan-dialog", aria: { labelledby: "replan-title" },
+        class: "max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-5 rounded-xl border-border bg-card p-6 shadow-pop sm:rounded-xl") do %>
+    <div class="pr-8">
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis">Rest of today</p>
+      <h2 id="replan-title" class="mt-0.5 font-display text-[26px] font-semibold leading-tight text-foreground">Re-plan today</h2>
+      <p class="mt-1 text-[13px] leading-5 text-muted-foreground">
+        <% if Current.user.assistant_ready? %>StudyTrack re-sizes what’s left from now. Recorded time, finished items and the running timer stay as they are.
+        <% else %>The assistant is off, so change the rest of today by hand. Recorded time stays as it is.<% end %>
+      </p>
+    </div>
+    <% if Current.user.assistant_ready? %>
+      <%= form_with url: replan_agent_chat_path, scope: :replan, class: "flex flex-col gap-5", data: { turbo_frame: "_top" } do |form| %>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-[13px] font-semibold text-foreground">What changed? <span class="font-normal text-muted-foreground">Optional</span></legend>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% ReplanRequest::REASONS.each do |value, text| %>
+              <label class="inline-flex">
+                <%= check_box_tag "replan[reasons][]", value, false, id: "replan_reasons_#{value}", class: "peer sr-only" %>
+                <span class="<%= pill %>"><%= text %></span>
+              </label>
+            <% end %>
+          </div>
+          <%= form.text_field :note, maxlength: 1000, class: field, aria: { label: "What changed, in your words" },
+                placeholder: "“Lab ran over and I’m tired; Chemistry matters most.”" %>
+        </fieldset>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-[13px] font-semibold text-foreground">Time left for study <span class="font-normal text-muted-foreground">Roughly</span></legend>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <% { "" => "Not sure", **ReplanRequest::TIME_LEFT }.each do |value, text| %>
+              <label class="inline-flex">
+                <%= radio_button_tag "replan[time_left]", value, value.empty?, id: "replan_time_left_#{value.presence || "unsure"}", class: "peer sr-only" %>
+                <span class="<%= pill %>"><%= text %></span>
+              </label>
+            <% end %>
+          </div>
+          <p class="text-xs leading-4 text-muted-foreground">You can fine-tune the result in the chat afterwards.</p>
+        </fieldset>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <%= link_to "Adjust by hand", edit_day_plan_path(@date), class: "inline-flex min-h-11 items-center justify-center px-1 text-[13px] font-semibold text-primary hover:underline sm:min-h-8" %>
+          <%= form.button class: "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90" do %>
+            <%= icon "sparkles", class: "size-4" %>Re-plan the rest of today
+          <% end %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <%= link_to settings_path, class: "inline-flex min-h-11 items-center justify-center gap-1.5 px-1 text-[13px] font-semibold text-primary hover:underline sm:min-h-8" do %>Turn on the assistant<% end %>
+        <%= link_to edit_day_plan_path(@date), class: "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90" do %>
+          <%= icon "pencil", class: "size-4" %>Adjust the rest of today
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

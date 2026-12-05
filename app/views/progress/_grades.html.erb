@@ -1,0 +1,51 @@
+<%# The 1–5 self-grades from the evening check-ins as a small line, with the latest notes kept quiet
+    underneath. Mico's own record, never planner input. %>
+<% grades = overview.self_grades %>
+<% average = overview.grade_average %>
+<% notes = overview.latest_notes %>
+<section aria-labelledby="review-grades" class="h-full min-w-0 rounded-xl border border-border bg-card p-5 shadow-card md:p-6">
+  <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+    <div>
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Self-grades</p>
+      <h2 id="review-grades" class="mt-0.5 font-display text-[26px] font-semibold leading-none text-foreground">How the days felt</h2>
+    </div>
+    <% if grades.any? %>
+      <dl class="flex gap-6" aria-label="Self-grade summary">
+        <div>
+          <dt class="text-[11px] font-semibold leading-4 text-muted-foreground">4-week average</dt>
+          <dd class="font-display text-2xl font-semibold leading-none tabular-nums text-foreground"><%= average ? format("%.1f", average) : "—" %></dd>
+        </div>
+        <div>
+          <dt class="text-[11px] font-semibold leading-4 text-muted-foreground">Latest · <%= grades.last.first.strftime("%-d %b") %></dt>
+          <dd class="font-display text-2xl font-semibold leading-none tabular-nums text-foreground"><%= grades.last.last %><span class="text-sm text-muted-foreground"> / 5</span></dd>
+        </div>
+      </dl>
+    <% end %>
+  </div>
+
+  <% if grades.size >= 2 %>
+    <%= chart_tag review_grades_option(grades), label: "Self-grades from 1 to 5 for the last #{grades.size} check-ins, with a running average over the last 7. Listed below.", height: 150, class: "mt-4 w-full", data: { review_grades: true } %>
+    <p class="mt-1 text-[11px] leading-4 text-muted-foreground">Dots are single check-ins; the line averages the last seven.</p>
+    <div class="sr-only"><table>
+      <caption>Self-grades</caption>
+      <tbody>
+        <% grades.each do |date, grade| %><tr><th scope="row"><%= date.strftime("%-d %B") %></th><td><%= grade %> of 5</td></tr><% end %>
+      </tbody>
+    </table></div>
+  <% elsif grades.size == 1 %>
+    <p class="mt-4 text-sm text-muted-foreground">One self-grade so far. The line starts with the next check-in.</p>
+  <% else %>
+    <p class="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><%= icon "calendar", class: "size-4 shrink-0" %>No self-grades yet. Each evening check-in adds one.</p>
+  <% end %>
+
+  <% if notes.any? %>
+    <ul role="list" class="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2" aria-label="Latest check-in notes" data-review-notes>
+      <% notes.each do |note| %>
+        <li class="min-w-0">
+          <time datetime="<%= note.study_date.iso8601 %>" class="text-[11px] font-bold leading-4 text-muted-foreground"><%= note.study_date.strftime("%a %-d %b") %><%= " · #{note.my_rating} / 5" if note.my_rating %></time>
+          <p class="mt-1 line-clamp-3 wrap-anywhere text-sm leading-[1.5] text-foreground/80"><%= note.my_words %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

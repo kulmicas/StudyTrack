@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Installs or updates StudyTrack on this machine with Docker. See docs/self-hosting.md.
+#
+#   script/install                    private: listens on 127.0.0.1:3000, reach it with Tailscale
+#   script/install --tailscale        the same, and runs `tailscale serve` for HTTPS on your tailnet
+#
+# Run it again after `git pull` to update. Your data stays in the studytrack-data volume.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+mode=private
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tailscale) mode=tailscale ;;
+    -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1 (see script/install --help)" >&2; exit 1 ;;
+  esac
+  shift
+done
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+random_hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+
+if ! command -v docker > /dev/null || ! docker compose version > /dev/null 2>&1; then
+  echo "StudyTrack needs Docker with the compose plugin." >&2
+  echo "On Linux: curl -fsSL https://get.docker.com | sh   then log out and back in." >&2
+  echo "On macOS or Windows: install Docker Desktop." >&2
+  exit 1
+fi
+
+new_secret=false
+if [ ! -f .env ]; then
+  (umask 077; printf 'SECRET_KEY_BASE=%s\n' "$(random_hex 64)" > .env)
+  new_secret=true
+fi
+
+say "Building and starting StudyTrack (the first build takes a few minutes)…"
+docker compose up -d --build
+
+port=$(grep -E '^STUDYTRACK_PORT=' .env | cut -d= -f2 || true)
+port=${port:-3000}
+printf 'Waiting for StudyTrack to answer'
+for _ in $(seq 1 90); do
+  if curl -fsS "http://127.0.0.1:$port/up" > /dev/null 2>&1; then ready=true; break; fi
+  printf '.'; sleep 2
+done
+echo
+if [ "${ready:-false}" != true ]; then
+  echo "StudyTrack did not start. See the logs: docker compose logs --tail 100" >&2
+  exit 1
+fi
+
+if [ "$mode" = tailscale ]; then
+  if command -v tailscale > /dev/null; then
+    tailscale serve --bg "$port" || sudo tailscale serve --bg "$port"
+  else
+    echo "Tailscale isn't installed. Install it from https://tailscale.com/download, run 'sudo tailscale up', then run this again." >&2
+  fi
+fi
+
+say "StudyTrack is running."
+case "$mode" in
+  tailscale) echo "Open the https://…ts.net address above from any device on your tailnet." ;;
+  *) echo "On this machine: http://localhost:$port"
+     echo "From your phone and laptop: install Tailscale on them and this machine, then run script/install --tailscale." ;;
+esac
+if [ "$new_secret" = true ]; then
+  say "Save SECRET_KEY_BASE from the local .env file in your password manager."
+  echo "Without it you can't read your saved AI key or restore a backup."
+fi

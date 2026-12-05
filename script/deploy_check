@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Exercise the packaged restore and restart on synthetic data in a disposable volume.
+# Pass the image built from the release under test. Docker must already have it locally.
+set -euo pipefail
+image=$(docker image inspect --format '{{.Id}}' "${1:-studytrack:local}")
+volume=$(docker volume create)
+container=
+export SECRET_KEY_BASE
+SECRET_KEY_BASE=$(od -An -N64 -tx1 /dev/urandom | tr -d ' \n')
+
+cleanup() {
+  if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null; fi
+  docker volume rm "$volume" >/dev/null
+}
+trap cleanup EXIT
+
+start() {
+  container=$(docker run -d --network none --restart unless-stopped --memory 480m \
+    -e SECRET_KEY_BASE -e STUDYTRACK_SSL=false -v "$volume:/rails/storage" "$image")
+}
+
+ready() {
+  for _ in {1..90}; do
+    if docker exec "$container" curl -fsS --max-time 2 http://localhost/up >/dev/null 2>&1; then return; fi
+    sleep 1
+  done
+  echo 'The disposable container did not become ready.' >&2
+  return 1
+}
+
+start
+ready
+docker exec -i "$container" bash -se <<'FIXTURE'
+set -eu
+db=/rails/storage/production.sqlite3
+sqlite3 "$db" "INSERT INTO users (id, timezone, rollover_hour, created_at, updated_at) VALUES (1,'UTC',5,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"
+curl -fsS http://localhost/backup -o /tmp/download.sqlite3
+test "$(sqlite3 /tmp/download.sqlite3 'PRAGMA integrity_check')" = ok
+test "$(sqlite3 /tmp/download.sqlite3 'SELECT rollover_hour FROM users')" = 5
+sqlite3 "$db" "UPDATE users SET rollover_hour = 8 WHERE id = 1"
+curl -fsS -c /tmp/cookies http://localhost/settings -o /tmp/settings.html
+csrf=$(ruby -e 'puts File.read("/tmp/settings.html").match(/name="csrf-token" content="([^"]+)"/)[1]')
+status=$(curl -sS -b /tmp/cookies -o /tmp/response -w '%{http_code}' \
+  -F "authenticity_token=$csrf" -F 'file=@/tmp/download.sqlite3' -F confirmation=RESTORE http://localhost/settings/restore)
+test "$status" = 202
+FIXTURE
+
+for _ in {1..90}; do
+  if [[ $(docker inspect -f '{{.RestartCount}}' "$container") -gt 0 ]]; then break; fi
+  sleep 1
+done
+test "$(docker inspect -f '{{.RestartCount}}' "$container")" -gt 0
+ready
+docker exec -i "$container" bash -se <<'VERIFY'
+set -eu
+cd /rails/storage
+test "$(sqlite3 production.sqlite3 'SELECT rollover_hour FROM users')" = 5
+set -- production.before-restore-*.sqlite3
+test "$#" = 1 && test -f "$1"
+test "$(sqlite3 "$1" 'SELECT rollover_hour FROM users')" = 8
+VERIFY
+
+docker rm -f "$container" >/dev/null
+container=
+start
+ready
+test "$(docker exec "$container" sqlite3 /rails/storage/production.sqlite3 'SELECT rollover_hour FROM users')" = 5
+echo 'Passed backup download, restore-triggered restart, safeguard contents, and persistence across container replacement.'

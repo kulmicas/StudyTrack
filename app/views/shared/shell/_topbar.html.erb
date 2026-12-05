@@ -1,0 +1,20 @@
+<%# Keep the Sheet outside the blurred header so its panel can cover the viewport. %>
+<%= render RubyUI::Sheet.new(class: "contents") do %>
+  <header class="sticky top-0 z-20 flex min-h-[70px] items-center gap-1 border-b bg-background/95 px-[30px] backdrop-blur-sm max-[900px]:px-[18px] max-sm:px-3 sm:gap-3">
+    <%= render RubyUI::SheetTrigger.new(class: "shrink-0 min-[900px]:hidden") do %>
+      <%= render RubyUI::Button.new(variant: :ghost, icon: true, aria: { label: "Open navigation", haspopup: "dialog" }, class: "size-11 cursor-pointer") do %>
+        <%= icon "menu" %>
+      <% end %>
+    <% end %>
+    <div class="min-w-0 flex-1"><%= yield :topbar %></div>
+    <% if content_for?(:topbar_actions) %>
+      <div class="flex min-w-0 items-center justify-end gap-2"><%= yield :topbar_actions %></div>
+    <% end %>
+  </header>
+  <%= render RubyUI::SheetContent.new(side: :left, label: "Navigation",
+        close_label: "Close navigation", close_class: "text-sidebar-foreground focus-visible:outline-sidebar-ring",
+        close_media: "(min-width: 900px)",
+        class: "w-[258px] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground backdrop:bg-foreground/30") do %>
+    <%= render "shared/shell/sidebar", courses: courses %>
+  <% end %>
+<% end %>

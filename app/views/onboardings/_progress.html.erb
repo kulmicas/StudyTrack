@@ -1,0 +1,99 @@
+<%# Live progress strip for course setup: courses added so far and today's first plan.
+    Updates on Turbo refresh or chat polling whenever the agent creates courses or plans today. %>
+<section id="onboarding-progress" aria-labelledby="onboarding-progress-title"
+         data-chat-sync data-chat-version="<%= page.progress_version %>"
+         class="rounded-xl border border-border bg-card px-4 py-1 shadow-card sm:px-5">
+  <h2 id="onboarding-progress-title" class="sr-only">Setup progress</h2>
+  <ol class="divide-y divide-border" role="list">
+    <li class="flex flex-col gap-2.5 py-3.5">
+      <div class="flex items-center gap-3">
+        <% if page.courses.any? %>
+          <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-success/15 text-success-ink" aria-hidden="true">
+            <%= icon "circle-check", class: "size-4" %>
+          </span>
+        <% else %>
+          <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
+            <%= icon "book-open", class: "size-4" %>
+          </span>
+        <% end %>
+        <div class="min-w-0 flex-1">
+          <p class="text-[13px] font-semibold text-foreground">Step 1 · Courses</p>
+          <p class="text-xs text-muted-foreground">
+            <% if page.courses.any? %>
+              <%= pluralize(page.courses.size, "course") %> set up — paste more anytime or open a course to inspect it.
+            <% else %>
+              None added yet. Paste a syllabus, deadlines or quick notes below.
+            <% end %>
+          </p>
+        </div>
+      </div>
+
+      <% if page.course_summaries.any? %>
+        <ul class="flex flex-wrap gap-2 pl-11" role="list" aria-label="Courses added">
+          <% page.course_summaries.each do |summary| %>
+            <% details = [] %>
+            <% details << pluralize(summary.commitments, "deadline") if summary.commitments.positive? %>
+            <% details << pluralize(summary.items, "item") if summary.items.positive? %>
+            <li class="min-w-0 max-w-full">
+              <%= link_to course_path(summary.course),
+                    class: "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full #{page.palette.soft(summary.course)} px-3 py-1 text-xs font-semibold #{page.palette.ink(summary.course)} transition-opacity duration-fast hover:opacity-85 focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" do %>
+                <span class="size-2 shrink-0 rounded-full <%= page.palette.fill(summary.course) %>" aria-hidden="true"></span>
+                <span class="min-w-0 truncate"><%= summary.course.name %></span>
+                <% if details.any? %>
+                  <span class="shrink-0 font-normal">· <%= details.join(", ") %></span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </li>
+
+    <li class="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <% if page.today_planned? %>
+          <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-success/15 text-success-ink" aria-hidden="true">
+            <%= icon "circle-check", class: "size-4" %>
+          </span>
+        <% else %>
+          <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
+            <%= icon "calendar", class: "size-4" %>
+          </span>
+        <% end %>
+        <div class="min-w-0 flex-1">
+          <p class="text-[13px] font-semibold text-foreground">Step 2 · Today’s plan</p>
+          <p class="text-xs text-muted-foreground">
+            <% if page.today_plan.rest? && page.allocations.empty? %>
+              Rest day recorded for today.
+            <% elsif page.allocations.any? %>
+              <span class="tabular-nums"><%= minutes_label(page.today_minutes) %></span> across <%= pluralize(page.allocations.size, "course") %>. Head to Today to start the timer.
+            <% elsif page.courses.any? %>
+              Ready when you are — ask StudyTrack for a first plan, or set minutes by hand.
+            <% else %>
+              Comes right after your courses.
+            <% end %>
+          </p>
+        </div>
+      </div>
+
+      <% if page.ready? %>
+        <%= link_to root_path,
+              class: "ml-11 inline-flex h-9 shrink-0 self-start items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity duration-fast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:h-11 sm:ml-0 sm:self-auto" do %>
+          <%= icon "play", class: "size-3.5" %>Go to Today &amp; start timer
+        <% end %>
+      <% elsif page.courses.any? && page.assistant? && !page.active_turn? %>
+        <%= button_to onboarding_agent_chat_path,
+              params: { message: "That's all my courses for now. Build a first plan for today." },
+              form: { class: "ml-11 self-start sm:ml-0 sm:self-auto" },
+              class: "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring max-sm:h-11" do %>
+          <%= icon "sparkles", class: "size-3.5" %>Plan today
+        <% end %>
+      <% elsif page.courses.any? %>
+        <%= link_to edit_day_plan_path(page.date),
+              class: "ml-11 inline-flex h-8 shrink-0 self-start items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring max-sm:h-11 sm:ml-0 sm:self-auto" do %>
+          <%= icon "pencil", class: "size-3.5" %>Plan by hand
+        <% end %>
+      <% end %>
+    </li>
+  </ol>
+</section>

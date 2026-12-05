@@ -1,0 +1,31 @@
+<%# Commitment outcomes over the 12 weeks: counts first, the list on demand. %>
+<% outcomes = overview.commitment_outcomes %>
+<section aria-labelledby="review-commitments" class="h-full min-w-0 rounded-xl border border-border bg-card p-5 shadow-card md:p-6">
+  <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">12 weeks</p>
+  <h2 id="review-commitments" class="mt-0.5 font-display text-[26px] font-semibold leading-none text-foreground">Commitments</h2>
+  <dl class="mt-4 grid grid-cols-4 gap-2" data-review-outcomes>
+    <% [["Met", "met", "text-success-ink"], ["Missed", "missed", "text-destructive-ink"], ["Dropped", "dropped", "text-muted-foreground"], ["Open", "open", "text-foreground"]].each do |label, key, tone| %>
+      <div class="min-w-0 rounded-md bg-background px-2 py-2.5 text-center">
+        <dt class="text-[11px] font-semibold leading-4 text-muted-foreground"><%= label %></dt>
+        <dd class="mt-0.5 font-display text-2xl font-semibold leading-none tabular-nums <%= tone %>"><%= outcomes.fetch(key, 0) %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <% if outcomes["overdue"] %>
+    <p class="mt-3 flex items-center gap-2 text-xs text-destructive-ink"><%= icon "circle-alert", class: "size-3.5 shrink-0" %><%= pluralize(outcomes["overdue"], "commitment") %> past due without an outcome.</p>
+  <% end %>
+  <details class="commitment-review mt-3 border-t border-border">
+    <summary class="w-fit cursor-pointer rounded-sm py-3 text-xs font-semibold leading-5 focus-visible:outline-2 focus-visible:outline-ring sm:py-2">All <%= commitments.size %> commitments</summary>
+    <ul role="list" class="divide-y divide-border">
+      <% commitments.reverse_each do |commitment| %>
+        <li class="flex min-w-0 items-start justify-between gap-3 py-2">
+          <p class="min-w-0">
+            <span class="block wrap-anywhere text-sm font-semibold"><%= commitment.title %></span>
+            <span class="block wrap-anywhere text-xs text-muted-foreground"><%= overview.course_name(commitment.course_id) %> · due <%= commitment.due_on.strftime("%-d %b") %></span>
+          </p>
+          <span class="shrink-0 text-xs font-semibold text-muted-foreground"><%= overview.commitment_status(commitment) || "Open" %></span>
+        </li>
+      <% end %>
+    </ul>
+  </details>
+</section>

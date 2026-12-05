@@ -1,0 +1,30 @@
+<section class="space-y-3" aria-labelledby="settings-context-feeds-title">
+  <h2 class="font-display text-2xl font-semibold" id="settings-context-feeds-title">External context feeds</h2>
+  <%= render RubyUI::Card.new(class: "space-y-4 bg-card p-5 text-sm shadow-card") do %>
+    <p class="text-muted-foreground">StudyTrack shares active feeds with your AI provider as reference material for plans and suggestions.</p>
+    <% if feeds.any? %>
+      <ul class="divide-y divide-border rounded-lg border border-border" role="list">
+        <% feeds.each do |feed| %>
+          <li class="px-3">
+            <details>
+              <summary class="min-h-11 cursor-pointer py-3 focus-visible:outline-2 focus-visible:outline-ring">
+                <span class="font-semibold [overflow-wrap:anywhere]"><%= feed.name %></span>
+                <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">· <%= feed.actor.delete_prefix("client:") %></span>
+              </summary>
+              <p class="text-xs text-muted-foreground">
+                <%= feed.expires_at.future? ? "Expires" : "Expired" %>
+                <%= time_tag feed.expires_at.in_time_zone(Current.user.timezone), format: :long %>
+              </p>
+              <p class="whitespace-pre-wrap pb-3 pt-2 [overflow-wrap:anywhere]"><%= feed.content %></p>
+            </details>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <div class="space-y-1 rounded-lg border border-dashed border-border bg-background px-3.5 py-3">
+        <p class="flex items-center gap-2 font-semibold"><%= icon "database", class: "size-4" %> No feeds received yet</p>
+        <p class="text-xs text-muted-foreground">Feeds appear here when an integration shares context.</p>
+      </div>
+    <% end %>
+  <% end %>
+</section>

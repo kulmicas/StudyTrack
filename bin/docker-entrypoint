@@ -1,0 +1,30 @@
+#!/bin/bash -e
+
+# Thruster listens on HTTP_PORT (default 80) and proxies to Puma on TARGET_PORT (default 3000).
+# With TLS_DOMAIN set, Thruster also serves HTTPS on 443 with an automatic certificate.
+export HTTP_PORT="${HTTP_PORT:-80}"
+export TARGET_PORT="${TARGET_PORT:-3000}"
+if [ "$HTTP_PORT" = "$TARGET_PORT" ]; then
+  TARGET_PORT=3001
+fi
+
+if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  # Everything StudyTrack keeps lives in /rails/storage. Refuse to start on the container's own
+  # disk, where replacing the container would silently delete the database.
+  storage="${STUDYTRACK_STORAGE:-/rails/storage}"
+  if [ "${STUDYTRACK_EPHEMERAL:-0}" != "1" ] &&
+      ! awk -v dir="$storage" '$5 == dir { mounted = 1 } END { exit !mounted }' /proc/self/mountinfo; then
+    echo "StudyTrack needs a volume mounted at $storage, or your data is lost when the container is replaced." >&2
+    echo "Use the docker-compose.yml from the StudyTrack repository, or add -v studytrack-data:$storage to docker run." >&2
+    exit 1
+  fi
+  if ! probe=$(mktemp "$storage/.studytrack-write-XXXXXX") || ! rm -- "$probe"; then
+    echo "StudyTrack cannot write to $storage. Use a named Docker volume, or run: sudo chown -R 1000:1000 <your data folder>" >&2
+    exit 1
+  fi
+
+  # Activate any pending restore before creating or migrating the database.
+  DEMO=0 ./bin/rails studytrack:prepare
+fi
+
+exec "${@}"

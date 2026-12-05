@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# UI guardrails: boots the app on a throwaway database with seeded data, then loads the setup wizard,
+# sign-in, Today, chat, check-in, courses and Review at 375×812 and 1280×800. Fails on
+# horizontal scroll, overlapping interactive elements, text overflowing its box, small tap targets,
+# and serious/critical axe-core violations. Screenshots land in tmp/ui/ by default.
+#
+#   script/ui_check                          # all pages
+#   script/ui_check today chat               # only pages whose name contains one of the words
+#   UI_CHECK_PORT=3981 script/ui_check today # separate fixtures and screenshots in tmp/ui/3981/
+#
+# Needs Node ≥ 20 and Chromium: uses $CHROMIUM_PATH, else /usr/bin/chromium or google-chrome, else
+# Playwright's own (cd script/ui && npx playwright-core install chromium).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export RAILS_ENV=development
+PORT="${UI_CHECK_PORT:-3999}"
+if ! [[ "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); then
+  echo "UI_CHECK_PORT must be a decimal port from 1 to 65535." >&2
+  exit 2
+fi
+export UI_CHECK_URL="http://127.0.0.1:${PORT}"
+if [[ "$PORT" == 3999 ]]; then
+  export STUDYTRACK_DEV_DATABASE=storage/ui_check.sqlite3
+  export UI_CHECK_OUT=tmp/ui
+  suffix=""
+else
+  export STUDYTRACK_DEV_DATABASE="storage/ui-${PORT}-ui_check.sqlite3"
+  export UI_CHECK_OUT="tmp/ui/${PORT}"
+  suffix="-${PORT}"
+fi
+
+if [ ! -d script/ui/node_modules ]; then
+  (cd script/ui && npm ci --no-audit --no-fund --silent)
+fi
+
+bin/rails db:prepare >/dev/null
+bin/rails tailwindcss:build >/dev/null 2>&1
+bin/rails runner script/ui/seed.rb empty
+
+mkdir -p "$UI_CHECK_OUT" tmp/pids
+rm -f "$UI_CHECK_OUT"/*.png
+# The chat checks queue turns and complete them with local fixtures.
+env -u SOLID_QUEUE_IN_PUMA bin/rails server -c script/ui/config.ru -p "$PORT" -b 127.0.0.1 -P "tmp/pids/ui_check${suffix}.pid" >"log/ui_check-server${suffix}.log" 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null || true; wait $SERVER 2>/dev/null || true' EXIT
+
+for _ in $(seq 1 60); do
+  curl -sf "$UI_CHECK_URL/up" >/dev/null && break
+  sleep 0.5
+done
+
+export UI_CHECK_SEED="bin/rails runner script/ui/seed.rb owner"
+node script/ui/check.mjs "$@"

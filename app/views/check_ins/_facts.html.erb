@@ -1,0 +1,69 @@
+<%# The day so far, read-only: time per course against the plan, and the items done. locals: page: %>
+<% facts = page.facts %>
+<% palette = page.palette %>
+<% rows = facts.allocations %>
+<% courses = Course.where(id: rows.pluck(:course_id)).index_by(&:id) %>
+<% extra = facts.activity.sessions.map(&:course).uniq(&:id).reject { |course| courses.key?(course.id) } %>
+<% done = facts.planned_items.select { |item| item[:done] } %>
+<% open_items = facts.planned_items.reject { |item| item[:done] } %>
+<% outside = facts.done_outside_plan %>
+<section class="rounded-xl border border-border bg-card px-5 py-4 shadow-card md:px-6 md:py-5" aria-labelledby="check-in-facts">
+  <div class="flex items-baseline justify-between gap-3 border-b border-border pb-2.5">
+    <h2 id="check-in-facts" class="font-display text-xl font-semibold leading-tight text-foreground"><%= page.late? ? page.date.strftime("%A") : "Today" %> at a glance</h2>
+    <p class="shrink-0 text-[13px] tabular-nums text-muted-foreground">
+      <% if facts.planned_minutes.positive? %><strong class="font-semibold text-foreground"><%= minutes_label(facts.clocked_minutes) %></strong> of <%= minutes_label(facts.planned_minutes) %>
+      <% else %><strong class="font-semibold text-foreground"><%= minutes_label(facts.clocked_minutes) %></strong> clocked<% end %>
+    </p>
+  </div>
+
+  <% if rows.empty? && extra.empty? %>
+    <p class="pt-3 text-[13px] text-muted-foreground">Nothing was planned or clocked. That’s worth a line below too.</p>
+  <% else %>
+    <ul class="divide-y divide-border" role="list">
+      <% rows.each do |row| %>
+        <% course = courses[row[:course_id]] %>
+        <li class="flex items-center gap-3 py-2.5 text-[13px]">
+          <span class="size-2.5 shrink-0 rounded-full <%= palette.fill(course) %>" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1 truncate font-semibold text-foreground"><%= row[:course] %></span>
+          <% if row[:planned].positive? %>
+            <span class="hidden h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-muted sm:block" aria-hidden="true">
+              <span class="block h-full rounded-full <%= palette.fill(course) %>" style="width: <%= (100.0 * [ row[:clocked], row[:planned] ].min / row[:planned]).round(1) %>%"></span>
+            </span>
+          <% end %>
+          <span class="w-[92px] shrink-0 text-right tabular-nums text-muted-foreground">
+            <span class="font-semibold text-foreground"><%= row[:clocked] %></span> / <%= row[:planned] %> min
+          </span>
+          <span class="inline-flex size-4 shrink-0 items-center justify-center <%= row[:met] ? "text-success-ink" : "text-transparent" %>"><%= icon "check", class: "size-4" %><span class="sr-only"><%= row[:met] ? "target met" : "" %></span></span>
+        </li>
+      <% end %>
+      <% extra.each do |course| %>
+        <li class="flex items-center gap-3 py-2.5 text-[13px]">
+          <span class="size-2.5 shrink-0 rounded-full <%= palette.fill(course) %>" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1 truncate font-semibold text-foreground"><%= course.name %></span>
+          <span class="w-[92px] shrink-0 text-right tabular-nums text-muted-foreground"><span class="font-semibold text-foreground"><%= facts.activity.minutes_for(course) %></span> min</span>
+          <span class="size-4 shrink-0" aria-hidden="true"></span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <% if done.any? || outside.any? || open_items.any? %>
+    <div class="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+      <% if done.any? || outside.any? %>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Done</span>
+          <% (done + outside).each do |item| %>
+            <% course = item[:course_id] %>
+            <%# Done reads as success; the dot keeps the course. %>
+            <span class="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-full bg-success/15 px-2.5 text-xs font-semibold text-success-ink">
+              <%= icon "check", class: "size-3 shrink-0" %><span class="size-1.5 shrink-0 rounded-full <%= palette.fill(course) %>" aria-hidden="true"></span><span class="truncate"><%= item[:label] %></span>
+            </span>
+          <% end %>
+        </div>
+      <% end %>
+      <% if open_items.any? %>
+        <p class="text-xs leading-5 text-muted-foreground"><span class="font-semibold">Still open:</span> <%= open_items.map { |item| item[:label] }.to_sentence %></p>
+      <% end %>
+    </div>
+  <% end %>
+</section>

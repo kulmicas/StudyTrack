@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Evaluate the agent with the cheap OpenRouter key in ~/.config/studytrack/openrouter.key.
+#
+#   script/agent_eval/run                                  DeepSeek Flash and GLM 5.3
+#   script/agent_eval/run z-ai/glm-5.3                     one model
+#   SCENARIO=setup script/agent_eval/run                   checkin | replan | setup | onboarding | all
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+scenario="${SCENARIO:-all}"
+case "$scenario" in
+  all|checkin|replan|setup|onboarding) ;;
+  *) echo "Unknown scenario: $scenario (use checkin, replan, setup, onboarding, or all)" >&2; exit 2 ;;
+esac
+[ -r ~/.config/studytrack/openrouter.key ] || { echo "Missing ~/.config/studytrack/openrouter.key" >&2; exit 1; }
+
+models=("$@")
+[ ${#models[@]} -gt 0 ] || models=(deepseek/deepseek-v4-flash z-ai/glm-5.3)
+mkdir -p tmp/agent_eval
+run_dir=$(mktemp -d "$PWD/tmp/agent_eval/run.XXXXXXXX")
+pids=()
+
+for index in "${!models[@]}"; do
+  (
+    export RAILS_ENV=development STUDYTRACK_DEV_DATABASE="$run_dir/model-$index.sqlite3"
+    export MODEL="${models[$index]}" SCENARIO="$scenario"
+    trap 'rm -f -- "$STUDYTRACK_DEV_DATABASE" "$STUDYTRACK_DEV_DATABASE-wal" "$STUDYTRACK_DEV_DATABASE-shm" "$STUDYTRACK_DEV_DATABASE-journal"' EXIT
+    echo "Model: $MODEL"
+    bin/rails db:prepare
+    bin/rails runner script/agent_eval/scenarios.rb
+  ) > "$run_dir/model-$index.txt" 2>&1 &
+  pids+=("$!")
+done
+
+status=0
+for index in "${!pids[@]}"; do
+  wait "${pids[$index]}" || status=1
+  cat "$run_dir/model-$index.txt"
+done
+printf '\nReports saved in %s\n' "$run_dir"
+exit "$status"

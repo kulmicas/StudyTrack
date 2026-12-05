@@ -1,0 +1,142 @@
+<%# One exchange: the owner's message (or their check-in summary) and StudyTrack's reply, with the
+    changes the reply made and any confirmation it asked for. Also rendered by broadcasts, so it
+    reads nothing from the request. locals: turn:, latest: true (offers Retry on a failed reply) %>
+<% latest = local_assigns.fetch(:latest, true) %>
+<% active = turn.active? && !turn.expired? %>
+<% check_in_date = CheckInStatus.date_of(turn) %>
+<% check_in_turn = turn.view_context["mode"] == "check_in" %>
+<% onboarding_turn = turn.onboarding? %>
+<% check_in = CheckIn.for_date(check_in_date) if check_in_turn && check_in_date %>
+<% study_day = StudyDay.new(turn.user) if check_in %>
+<% summary = check_in && CheckInStatus.new(study_day:, date: check_in_date).turn == turn %>
+<% adjust_in_chat = check_in && turn.completed? && !turn.view_context["late"] &&
+     turn.user.assistant_ready? && check_in_date == study_day.date_at %>
+<%# Grouped writes (a plan's allocations) are undone through their DayPlan or course-intake event. %>
+<% events = agent_visible_changes(turn) %>
+<%# The day a check-in plans (tomorrow), a re-plan changes (today), onboarding plans (today), or a plan-editor prompt adjusts gets the full plan card. %>
+<% plan_date = if check_in_turn && check_in_date then check_in_date + 1
+               elsif turn.view_context["mode"] == "replan" then ReplanRequest.date_of(turn)
+               elsif onboarding_turn && turn.view_context["onboarding_date"].is_a?(String)
+                 Date.iso8601(turn.view_context["onboarding_date"]) rescue nil
+               elsif turn.view_context["plan_date"].is_a?(String)
+                 Date.iso8601(turn.view_context["plan_date"]) rescue nil
+               end %>
+<% plan_event = events.reverse.find { |event| event.entity_type == "DayPlan" && event.reversal.nil? &&
+     plan_date && (event.after || {})["study_date"] == plan_date.iso8601 } %>
+<% confirmations = turn.agent_confirmations.pending.order(:id).to_a %>
+<article id="<%= dom_id(turn) %>" class="flex scroll-mt-[86px] flex-col gap-3" data-chat-turn
+         data-chat-version="<%= turn.updated_at.to_f %>" <%= "data-chat-active" if active %>>
+  <% if summary %>
+    <%= render "chat/check_in_summary", check_in: %>
+  <% else %>
+    <div class="flex justify-end">
+      <div class="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground sm:max-w-[75%]">
+        <p class="sr-only">You:</p>
+        <p class="whitespace-pre-line break-words"><%= turn.message %></p>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="flex items-start gap-3">
+    <span class="mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar text-highlight" aria-hidden="true"><%= icon "sparkles", class: "size-4" %></span>
+    <div class="flex min-w-0 flex-1 flex-col gap-3">
+      <div class="rounded-xl border border-border bg-card px-4 py-3.5 shadow-card sm:px-5 sm:py-4">
+        <p class="flex items-baseline gap-2 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">
+          StudyTrack<span class="sr-only">:</span>
+          <time class="font-semibold normal-case tracking-normal tabular-nums" datetime="<%= turn.created_at.iso8601 %>"><%= turn.user.then { |owner| StudyDay.new(owner).timezone.to_local(turn.created_at) }.strftime("%H:%M") %></time>
+        </p>
+        <% if turn.reply.present? %>
+          <div class="mt-1.5 break-words text-sm leading-relaxed text-foreground [&_a]:font-semibold [&_a]:text-primary [&_a]:underline [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_li]:mt-1 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2.5 [&_strong]:font-semibold [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5"><%= chat_markdown(turn.reply) %></div>
+        <% end %>
+        <% if active %>
+          <p class="mt-1.5 flex items-center gap-2 text-[13px] text-muted-foreground" role="status">
+            <span class="flex gap-1" aria-hidden="true">
+              <% 3.times do |dot| %><span class="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse" style="animation-delay: <%= dot * 160 %>ms"></span><% end %>
+            </span>
+            <% if turn.queued? %>Waiting to start…
+            <% elsif turn.reply.present? %>Writing…
+            <% elsif check_in_turn %>Reviewing your day and planning tomorrow…
+            <% elsif onboarding_turn %>Organizing your courses…
+            <% else %>Thinking…<% end %>
+          </p>
+        <% elsif turn.failed? || turn.expired? %>
+          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-emphasis-border bg-emphasis-soft px-3 py-2" role="alert">
+            <p class="min-w-0 flex-1 text-[13px] text-destructive-ink">
+              <%= turn.expired? ? "The reply was interrupted." : turn.failure %>
+              <% if check_in_turn %>Your answers are saved.<% end %>
+            </p>
+            <% if latest %>
+              <% if check_in_turn && check_in %>
+                <%= button_to check_in_agent_chat_path, params: { check_in: check_in.slice(*CheckIn::OWNER_FIELDS).compact.merge(study_date: check_in.study_date.iso8601) },
+                      class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+                  <%= icon "rotate-ccw", class: "size-3.5" %>Try again
+                <% end %>
+              <% elsif onboarding_turn %>
+                <%= button_to onboarding_agent_chat_path, params: { message: turn.message },
+                      class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+                  <%= icon "rotate-ccw", class: "size-3.5" %>Try again
+                <% end %>
+              <% elsif !check_in_turn %>
+                <%= button_to agent_chat_path, params: { message: turn.message }.merge(turn.view_context.slice("view", "entity_id", "check_in_date").compact),
+                      class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+                  <%= icon "rotate-ccw", class: "size-3.5" %>Try again
+                <% end %>
+              <% end %>
+            <% end %>
+          </div>
+        <% elsif turn.reply.blank? %>
+          <p class="mt-1.5 text-[13px] text-muted-foreground">StudyTrack finished without a reply.</p>
+        <% end %>
+      </div>
+
+      <% confirmations.each do |confirmation| %>
+        <% title, body, label = agent_confirmation_copy(confirmation) %>
+        <div class="flex flex-col gap-3 rounded-xl border border-emphasis-border bg-card px-4 py-3.5 sm:flex-row sm:items-center" role="group" aria-label="<%= title %>">
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] font-semibold text-foreground"><%= title %></p>
+            <p class="text-xs text-muted-foreground"><%= body %></p>
+          </div>
+          <div class="flex shrink-0 gap-2">
+            <%= button_to "Keep it", confirmation_agent_chat_path(confirmation), params: { decision: "cancel" },
+                  class: "inline-flex h-8 items-center rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" %>
+            <%= button_to label, confirmation_agent_chat_path(confirmation), params: { decision: "confirm" },
+                  class: "inline-flex h-8 items-center rounded-md bg-destructive px-3 text-xs font-semibold text-destructive-foreground hover:bg-destructive/90 max-sm:h-11" %>
+          </div>
+        </div>
+      <% end %>
+
+      <% if plan_event %>
+        <%= render "chat/day_plan", event: plan_event, date: plan_date, owner: turn.user,
+              today: turn.view_context["mode"] == "replan", onboarding: onboarding_turn, adjust_in_chat: %>
+      <% end %>
+      <% rest = events - [ plan_event ] %>
+      <% if rest.any? && rest.size <= 2 %>
+        <ul class="flex flex-col gap-2" role="list" aria-label="Changes">
+          <% rest.each do |event| %><%= render "chat/change", event: %><% end %>
+        </ul>
+      <% elsif rest.size >= 3 %>
+        <% active_count = rest.count { |event| event.reversal.nil? } %>
+        <details class="group rounded-xl border border-border bg-card shadow-card">
+          <summary class="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-3.5 py-2.5 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full <%= active_count.positive? ? "bg-success/15 text-success-ink" : "bg-muted text-muted-foreground" %>" aria-hidden="true">
+              <%= icon(active_count.positive? ? "circle-check" : "undo-2", class: "size-4") %>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[13px] font-semibold text-foreground">
+                <%= active_count.positive? ? "#{pluralize(active_count, "change")} saved" : "All changes undone" %>
+              </span>
+              <span class="block truncate text-xs text-muted-foreground"><%= agent_changes_summary(rest) %></span>
+            </span>
+            <span class="flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
+              <span>Details</span>
+              <%= icon "chevron-down", class: "size-4 transition-transform duration-fast group-open:rotate-180" %>
+            </span>
+          </summary>
+          <ul class="divide-y divide-border border-t border-border px-1.5 py-1" role="list" aria-label="Changes">
+            <% rest.each do |event| %><%= render "chat/change", event:, compact: true %><% end %>
+          </ul>
+        </details>
+      <% end %>
+    </div>
+  </div>
+</article>

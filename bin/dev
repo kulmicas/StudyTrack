@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+ENV["SOLID_QUEUE_IN_PUMA"] ||= "1"
+exit 1 unless system("./bin/rails", "studytrack:prepare")
+exit 1 unless system("./bin/rails", "tailwindcss:build")
+
+# Rebuild Tailwind (app/assets/builds/tailwind.css) while the server runs.
+watcher = Process.spawn("./bin/rails", "tailwindcss:watch[always]")
+at_exit { Process.kill("TERM", watcher) rescue nil }
+system("./bin/rails", "server", *ARGV)

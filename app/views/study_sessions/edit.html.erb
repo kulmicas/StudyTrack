@@ -1,0 +1,48 @@
+<% content_for :title, "Edit session" %>
+<% content_for :topbar do %>
+  <%= link_to root_path, class: "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" do %>
+    <%= icon "chevron-left", class: "size-4" %>Today
+  <% end %>
+<% end %>
+
+<div class="max-w-2xl space-y-6">
+  <header class="space-y-1">
+    <h1 class="font-display text-4xl font-semibold">Edit study session</h1>
+    <p id="session-timezone" class="wrap-anywhere text-sm text-muted-foreground">Times are in your timezone, <%= @study_day.timezone.identifier.tr("_", " ") %>.</p>
+  </header>
+
+  <%= render RubyUI::Card.new(class: "bg-card p-4 shadow-card sm:p-6") do %>
+    <%= form_with model: @study_session, class: "space-y-5 text-sm" do |form| %>
+      <% input_class = "min-h-9 w-full min-w-0 rounded-md border border-muted-foreground bg-card px-3 py-1 focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      <% latest_time = @study_day.local_input_value(Time.current) %>
+      <div class="grid gap-1.5">
+        <%= form.label :course_id, "Course", class: "font-semibold" %>
+        <%= form.collection_select :course_id, Course.order(:name), :id, :name,
+              { selected: @submitted ? @submitted[:course_id] : @study_session.course_id }, class: input_class %>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid min-w-0 gap-1.5">
+          <%= form.label :started_at, "Start time", class: "font-semibold" %>
+          <%= form.datetime_local_field :started_at, required: true, class: "#{input_class} tabular-nums", step: 60,
+                max: latest_time, aria: { describedby: "session-timezone" },
+                value: @submitted ? @submitted[:started_at] : @study_day.local_input_value(@study_session.started_at) %>
+        </div>
+        <div class="grid min-w-0 gap-1.5">
+          <%= form.label :ended_at, "End time", class: "font-semibold" %>
+          <%= form.datetime_local_field :ended_at, required: true, class: "#{input_class} tabular-nums", step: 60,
+                max: latest_time, aria: { describedby: "session-timezone" },
+                value: @submitted ? @submitted[:ended_at] : @study_day.local_input_value(@study_session.ended_at) %>
+        </div>
+      </div>
+      <div class="grid gap-1.5">
+        <%= form.label :note, class: "font-semibold" %>
+        <%= form.text_area :note, class: "#{input_class} py-2 placeholder:text-muted-foreground", rows: 4,
+              placeholder: "What did you work on?", value: @submitted ? @submitted[:note] : @study_session.note %>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+        <%= link_to "Cancel", root_path, class: "inline-flex min-h-9 items-center rounded-md px-4 font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+        <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { "Save session" } %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

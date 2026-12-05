@@ -1,0 +1,103 @@
+<%
+  steps = [
+    {
+      icon: "timer",
+      title: "Daily budgets, not rigid schedules",
+      body: "Each course gets a daily minute budget instead of clock blocks. Pick a course below and press Start — StudyTrack tracks elapsed time on the server.",
+      link_label: nil,
+      link_path: nil
+    },
+    {
+      icon: "sparkles",
+      title: "Need a nudge? Or day fell apart?",
+      body: "Tap Choose for me, pick how many minutes you have, and get one concrete suggestion. Tap Re-plan today anytime to reshape the remaining hours without losing clocked time.",
+      link_label: nil,
+      link_path: nil
+    },
+    {
+      icon: "calendar",
+      title: "Two-minute evening check-in",
+      body: "Close the day by rating how it went and picking tomorrow’s load. StudyTrack reviews the day and builds tomorrow’s plan — every change stays reversible with Undo.",
+      link_label: "Open check-in",
+      link_path: check_in_path
+    },
+    {
+      icon: "book-open",
+      title: "Courses, deadlines, and PDF syllabus import",
+      body: "Open any course in the sidebar to see its deadlines, eligibility gates, and checkable coursework. Paste notes or upload a PDF syllabus anytime to pull work in.",
+      link_label: "Open courses",
+      link_path: courses_path
+    },
+    {
+      icon: "settings",
+      title: "Fresh threads, custom models, and preferences",
+      body: "Ask StudyTrack in the sidebar always starts a fresh conversation thread. In Settings, pick separate models per task, save standing study preferences, and check estimated AI spend.",
+      link_label: "Open Settings",
+      link_path: settings_path
+    }
+  ]
+%>
+<section aria-labelledby="welcome-tour-title"
+         data-controller="tour"
+         class="rounded-xl border border-border bg-card p-5 shadow-card">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-sidebar text-highlight" aria-hidden="true">
+        <%= icon "sparkles", class: "size-3.5" %>
+      </span>
+      <p id="welcome-tour-title" class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">
+        Quick tour · <span data-tour-target="counter" class="tabular-nums">Step 1 of <%= steps.size %></span>
+      </p>
+    </div>
+    <%= button_to "Skip tour", tour_settings_path, method: :patch, params: { dismissed: "1" },
+          class: "inline-flex min-h-8 cursor-pointer items-center rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+  </div>
+
+  <div class="mt-3">
+    <% steps.each_with_index do |step, idx| %>
+      <div data-tour-target="step" <%= "hidden" if idx.positive? %> class="space-y-1.5">
+        <h2 class="flex items-center gap-2 font-display text-xl font-semibold text-foreground">
+          <%= icon step[:icon], class: "size-4 shrink-0 text-primary" %>
+          <span><%= step[:title] %></span>
+        </h2>
+        <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground"><%= step[:body] %></p>
+        <% if step[:link_path] %>
+          <p class="pt-1">
+            <%= link_to step[:link_path], class: "inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" do %>
+              <span><%= step[:link_label] %></span><%= icon "chevron-right", class: "size-3.5" %>
+            <% end %>
+          </p>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
+    <div class="flex items-center gap-1.5" aria-hidden="true">
+      <% steps.each_with_index do |_step, idx| %>
+        <span data-tour-target="dot"
+              class="h-2 <%= idx.zero? ? "w-5 bg-primary" : "w-2 bg-border" %> rounded-full transition-all duration-fast"></span>
+      <% end %>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button"
+              data-tour-target="back"
+              data-action="tour#back"
+              disabled
+              class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45 max-sm:min-h-11">
+        <%= icon "chevron-left", class: "size-3.5" %> Back
+      </button>
+      <button type="button"
+              data-tour-target="next"
+              data-action="tour#next"
+              class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md bg-sidebar px-3.5 text-xs font-semibold text-sidebar-foreground hover:bg-sidebar-raised focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11">
+        Next <%= icon "chevron-right", class: "size-3.5" %>
+      </button>
+      <%= button_to tour_settings_path, method: :patch, params: { dismissed: "1" },
+            form: { data: { tour_target: "finish" }, hidden: true },
+            class: "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md bg-sidebar px-3.5 text-xs font-semibold text-sidebar-foreground hover:bg-sidebar-raised focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" do %>
+        <%= icon "check", class: "size-3.5" %> Finish tour
+      <% end %>
+    </div>
+  </div>
+</section>

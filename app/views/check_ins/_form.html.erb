@@ -1,0 +1,109 @@
+<%# The owner's answers. Posts to agent_chats#check_in (Ops::SaveCheckIn, then the assistant's review).
+    locals: page: %>
+<% answers = page.answers %>
+<% late = page.late? %>
+<% card = "rounded-xl border border-border bg-card px-5 py-5 shadow-card md:px-6" %>
+<% eyebrow = "text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground" %>
+<% heading = "font-display text-[22px] font-semibold leading-tight text-foreground" %>
+<% field = "w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring" %>
+<% pill = "inline-flex min-h-8 cursor-pointer items-center rounded-full border border-input bg-card px-3.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring max-sm:min-h-11" %>
+<%= form_with url: check_in_agent_chat_path, scope: :check_in, class: "checkin-form flex flex-col gap-5 md:gap-6" do |form| %>
+  <%= form.hidden_field :study_date, value: page.date.iso8601 %>
+
+  <fieldset class="rounded-xl border border-highlight-border bg-highlight px-5 py-5 text-highlight-foreground shadow-highlight md:px-6 md:py-6">
+    <legend class="float-left w-full">
+      <span class="block text-[11px] font-bold uppercase leading-4 tracking-[0.12em]">Self-grade</span>
+      <span class="mt-0.5 block font-display text-[26px] font-semibold leading-tight">Grade <%= late ? page.date.strftime("%A") : "the day" %>, 1 to 5</span>
+    </legend>
+    <div class="clear-both grid grid-cols-5 gap-2 pt-4 md:gap-3">
+      <% (1..5).each do |grade| %>
+        <% word = CheckIn.rating_word(grade) %>
+        <label class="relative flex" title="<%= word %>">
+          <%= form.radio_button :my_rating, grade, checked: answers&.my_rating == grade, required: true, class: "peer sr-only",
+                aria: { label: "#{grade}, #{word}" } %>
+          <span class="flex h-[76px] w-full cursor-pointer flex-col items-center justify-center rounded-md border border-highlight-foreground/30 bg-highlight-key shadow-key transition-colors duration-fast hover:bg-card peer-checked:border-highlight-foreground peer-checked:bg-highlight-foreground peer-checked:hover:bg-highlight-foreground peer-checked:text-highlight-key peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-highlight-foreground md:h-[84px]">
+            <span class="font-display text-[34px] font-semibold leading-none"><%= grade %></span>
+          </span>
+          <%# Keyboard focus gets the word as a tooltip too (the title covers hover). %>
+          <span class="pointer-events-none invisible absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-highlight-foreground px-2 py-1 text-xs font-semibold text-highlight-key shadow-pop peer-focus-visible:visible" aria-hidden="true"><%= word %></span>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <div class="<%= card %> flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <%= form.label :my_words, class: heading do %>How did <%= late ? page.date.strftime("%A") : "today" %> go?<% end %>
+      <p id="check-in-words-hint" class="-mt-1 text-[13px] text-muted-foreground">Optional. What happened and why: StudyTrack uses it to shape tomorrow.</p>
+      <%= form.text_area :my_words, value: answers&.my_words, rows: 5, maxlength: 4000, class: field,
+            aria: { describedby: "check-in-words-hint" },
+            placeholder: "“The lab report took two hours longer than I thought, so I skipped Chemistry. Focused well once I got going.”" %>
+    </div>
+    <%# The divider sits on a wrapper: a border on the fieldset itself would run through its legend. %>
+    <div class="border-t border-border pt-4">
+    <fieldset class="flex flex-col gap-2">
+      <legend class="text-[13px] font-semibold text-foreground">What got in the way? <span class="font-normal text-muted-foreground">Pick any</span></legend>
+      <%= hidden_field_tag "check_in[obstacles][]", "", id: nil %>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <% CheckIn::OBSTACLES.each do |value, text| %>
+          <label class="inline-flex">
+            <%= check_box_tag "check_in[obstacles][]", value, answers&.obstacles&.include?(value), id: "check_in_obstacles_#{value}", class: "peer sr-only" %>
+            <span class="<%= pill %>"><%= text %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+    </div>
+  </div>
+
+  <div class="<%= card %> flex flex-col gap-5">
+    <div>
+      <p class="<%= eyebrow %>"><%= late ? "The day after" : "Tomorrow" %></p>
+      <h2 class="<%= heading %>"><%= late ? "What load did you intend for #{(page.date + 1).strftime("%A")}?" : "Plan tomorrow with StudyTrack" %></h2>
+    </div>
+    <fieldset>
+      <legend class="<%= late ? "sr-only" : "mb-2 text-[13px] font-semibold text-foreground" %>"><%= late ? "Intended load" : "How hard should it be?" %></legend>
+      <div class="grid grid-cols-3 gap-2 rounded-lg bg-muted p-1">
+        <% { "light" => "Ease off", "medium" => "A normal day", "hard" => "Push" }.each do |value, hint| %>
+          <label class="flex">
+            <%= form.radio_button :tomorrow_load, value, checked: (answers&.tomorrow_load || "medium") == value, class: "peer sr-only" %>
+            <span class="flex min-h-12 w-full cursor-pointer flex-col items-center justify-center rounded-md px-2 py-1.5 text-center text-muted-foreground transition-colors duration-fast hover:text-foreground peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-card peer-focus-visible:outline-2 peer-focus-visible:outline-ring">
+              <span class="text-sm font-semibold"><%= value.humanize %></span>
+              <span class="text-[11px] leading-4"><%= hint %></span>
+            </span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+    <% unless late %>
+      <div class="flex flex-col gap-1.5">
+        <%= form.label :tomorrow_focus, class: "text-[13px] font-semibold text-foreground" do %>What matters most <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.select :tomorrow_focus, grouped_options_for_select(page.focus_options, answers&.tomorrow_focus),
+              { include_blank: "Nothing in particular" }, class: "#{field} h-11 py-0" %>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <%= form.label :notes_for_tomorrow, class: "text-[13px] font-semibold text-foreground" do %>Anything else for the plan <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.text_area :notes_for_tomorrow, value: answers&.notes_for_tomorrow, rows: 2, maxlength: 4000, class: field,
+              placeholder: "“Only about two hours tomorrow”, “exam review session, keep it light”, “no Chemistry, I’m behind on Economics”…" %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:justify-center">
+      <% if page.revising %>
+        <%= link_to "Cancel", check_in_path(study_date: (page.date.iso8601 if late)), class: "inline-flex min-h-11 items-center px-1 text-[13px] font-semibold text-muted-foreground hover:text-foreground sm:min-h-8" %>
+      <% elsif page.yesterday_open? %>
+        <%= link_to check_in_path(study_date: (page.date - 1).iso8601), class: "inline-flex min-h-11 items-center px-1 text-[13px] font-semibold text-primary hover:underline sm:min-h-8" do %>
+          Check in for yesterday instead
+        <% end %>
+      <% end %>
+    </div>
+    <%= form.button class: "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-card transition-colors duration-fast hover:bg-primary/90" do %>
+      <%= icon(page.assistant? ? "sparkles" : "check", class: "size-4") %>
+      <%= if page.revising then "Update check-in"
+          elsif page.assistant? then (late ? "Close the day" : "Check in and plan tomorrow")
+          else "Save check-in" end %>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,89 @@
+<%# The evening check-in: a form until the owner checks in, then the conversation it started.
+    Submitting redirects back here, and Turbo morphs the form into the chat. %>
+<% page = @page %>
+<% content_for :title, "Evening check-in" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<% content_for :topbar do %>
+  <div class="min-w-0">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Evening check-in</p>
+    <time class="block truncate font-display text-lg font-bold leading-tight text-foreground" datetime="<%= page.date.iso8601 %>"><span class="sm:hidden"><%= page.date.strftime("%a, %b %-d") %></span><span class="max-sm:hidden"><%= page.date.strftime("%A, %B %-d") %></span></time>
+  </div>
+<% end %>
+<% content_for :topbar_actions do %>
+  <%= link_to root_path, class: "inline-flex h-9 items-center gap-2 rounded-[7px] border border-input bg-card px-3.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted max-sm:size-11 max-sm:justify-center max-sm:px-0", aria: { label: "Back to Today" } do %>
+    <%= icon "chevron-left", class: "size-4" %><span class="max-sm:hidden">Today</span>
+  <% end %>
+<% end %>
+
+<div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 md:gap-7" data-controller="chat"
+     data-action="turbo:morph@document->chat#reveal">
+  <%= turbo_stream_from Current.user, :chat, class: "hidden", data: { chat_target: "subscription" } %>
+
+  <header class="flex flex-col gap-2 pt-1 md:pt-3">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis">
+      <%= page.late? ? "Closing #{page.date.strftime("%A, %-d %B")}" : "Open until #{page.rollover_label}" %>
+    </p>
+    <h1 class="font-display text-[38px] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground md:text-[48px]">
+      <% if page.phase == :chat %><%= page.late? ? "#{page.date.strftime("%A")}’s check-in" : "Tonight’s check-in" %>
+      <% elsif page.revising %>Revise your check-in
+      <% else %>How was <%= page.day_name %>?<% end %>
+    </h1>
+    <p class="max-w-[560px] text-sm leading-[1.55] text-muted-foreground">
+      <% if page.phase == :chat %>
+        <%= "Ask StudyTrack to adjust tomorrow below." if page.assistant? && !page.late? %>
+        You can revise your answers until <%= page.rollover_label %>.
+      <% elsif page.late? %>
+        You didn’t check in on <%= page.date.strftime("%A") %>. Close it now; plans you’ve made since stay as they are.
+      <% elsif page.assistant? %>
+        Grade the day, say how it went, and StudyTrack plans tomorrow around your answers.
+      <% else %>
+        Grade the day, say how it went, and choose how hard tomorrow should be.
+      <% end %>
+    </p>
+    <% if page.phase == :chat %>
+      <div class="mt-1 flex flex-wrap gap-2">
+        <%= link_to check_in_path(revise: 1, study_date: (page.date.iso8601 if page.late?)),
+              class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+          <%= icon "pencil", class: "size-3.5" %>Revise answers
+        <% end %>
+      </div>
+    <% end %>
+  </header>
+
+  <%# Shown here instead of by the layout, so it sits by the conversation. %>
+  <% alert = @chat_error || flash[:alert] %>
+  <% flash.delete(:alert) %>
+  <% if alert %>
+    <p class="flex items-start gap-2 rounded-lg border border-emphasis-border bg-emphasis-soft px-3.5 py-2.5 text-[13px] text-destructive-ink" role="alert">
+      <%= icon "circle-alert", class: "mt-0.5 size-4 shrink-0" %><%= alert %>
+    </p>
+  <% end %>
+
+  <% if page.phase == :form %>
+    <%= render "check_ins/facts", page: %>
+    <%= render "check_ins/form", page: %>
+  <% else %>
+    <section class="flex flex-col gap-6" aria-label="Check-in conversation" data-chat-target="thread">
+      <% if page.thread.empty? %>
+        <%= render "chat/check_in_summary", check_in: page.check_in %>
+      <% end %>
+      <% page.thread.each do |turn| %>
+        <%= render "chat/turn", turn:, latest: turn == page.thread.last %>
+      <% end %>
+    </section>
+    <% if !page.assistant? %>
+      <%= render "chat/assistant_off", saved: page.state == :saved %>
+    <% elsif page.state == :saved %>
+      <div class="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-card sm:px-5">
+        <p class="min-w-0 flex-1 text-[13px] text-muted-foreground">This check-in was saved while the assistant was off.</p>
+        <%= button_to check_in_agent_chat_path, params: { check_in: page.check_in.slice(*CheckIn::OWNER_FIELDS).compact.merge(study_date: page.date.iso8601) },
+              class: "inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-sm:h-11" do %>
+          <%= icon "sparkles", class: "size-3.5" %>Ask StudyTrack to review it
+        <% end %>
+      </div>
+    <% else %>
+      <% hint = page.late? ? "Ask about this check-in" : "“Give Economics 30 more minutes on #{(page.date + 1).strftime("%A")}.”" %>
+      <%= render "chat/composer", check_in_date: page.date, message: @message, placeholder: hint %>
+    <% end %>
+  <% end %>
+</div>

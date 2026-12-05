@@ -1,0 +1,50 @@
+<% content_for :title, "Courses" %>
+<% content_for :topbar do %>
+  <h1 class="font-display text-2xl font-semibold leading-tight">Courses</h1>
+<% end %>
+
+<% if @courses.any? %>
+  <% content_for :topbar_actions do %>
+    <%= link_to agent_chat_path(agent_view_context),
+          class: "inline-flex min-h-9 items-center gap-2 rounded-md border bg-card px-3 text-xs font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" do %>
+      <%= icon "sparkles", class: "size-4 shrink-0" %>
+      <span>Ask about courses</span>
+    <% end %>
+  <% end %>
+<% end %>
+
+<%= render RubyUI::Card.new(class: "max-w-3xl bg-card shadow-card") do %>
+  <% if @courses.empty? %>
+    <div class="flex flex-col items-start gap-2 p-5 sm:p-6">
+      <span class="grid size-9 place-items-center rounded-md bg-muted text-muted-foreground"><%= icon "book-open", class: "size-4" %></span>
+      <h2 class="font-display text-2xl font-semibold">No active courses yet</h2>
+      <p class="text-sm text-muted-foreground">Paste a syllabus, deadlines or quick notes and StudyTrack will set up your courses.</p>
+      <%= link_to "Set up with StudyTrack", onboarding_path,
+            class: "mt-1 inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-11" %>
+    </div>
+  <% else %>
+    <% palette = CoursePalette.new(@courses) %>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4 sm:px-6">
+      <h2 class="font-display text-xl font-semibold">Active courses</h2>
+      <%= link_to onboarding_path,
+            class: "inline-flex min-h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" do %>
+        <%= icon "plus", class: "size-3.5 shrink-0" %>
+        <span>Set up courses</span>
+      <% end %>
+    </div>
+    <ul class="courses divide-y" role="list">
+      <% @courses.each do |course| %>
+        <li>
+          <%= link_to course_path(course),
+                class: "flex min-h-14 items-center gap-3 px-5 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6" do %>
+            <span class="grid size-9 shrink-0 place-items-center rounded-md text-xs font-bold <%= palette.soft(course) %> <%= palette.ink(course) %>" aria-hidden="true">
+              <%= course_initials(course) %>
+            </span>
+            <span class="min-w-0 flex-1 wrap-anywhere font-semibold"><%= course.name %></span>
+            <%= icon "chevron-right", class: "size-4 shrink-0 text-muted-foreground" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

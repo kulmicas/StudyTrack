@@ -1,0 +1,132 @@
+<% content_for :title, "Plan" %>
+<% content_for :topbar do %>
+  <%= link_to root_path, class: "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" do %>
+    <%= icon "chevron-left", class: "size-4" %>Today
+  <% end %>
+<% end %>
+
+<div class="max-w-4xl space-y-6">
+  <header class="space-y-1">
+    <h1 class="font-display text-4xl font-semibold">Plan for <%= @date.strftime("%A, %-d %B") %></h1>
+    <% remaining = @courses.sum { |course| [@entries.dig(course.id, :minutes).to_i - @activity.minutes_for(course), 0].max } %>
+    <p class="text-sm text-muted-foreground"><%= @plan.label(activity: @activity) %> · <span class="tabular-nums"><%= remaining %> min remaining across courses</span></p>
+  </header>
+
+  <% if Current.user.assistant_ready? && @courses.any? %>
+    <section aria-labelledby="plan-assistant">
+      <%= render RubyUI::Card.new(class: "space-y-3 bg-card p-4 shadow-card sm:p-5") do %>
+        <div class="flex items-start gap-3">
+          <span class="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-highlight text-highlight-foreground" aria-hidden="true">
+            <%= icon "sparkles", class: "size-4" %>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 id="plan-assistant" class="font-display text-xl font-semibold leading-tight text-foreground">Adjust with StudyTrack</h2>
+            <p class="mt-0.5 text-xs leading-5 text-muted-foreground">Tell StudyTrack how to change <%= @date.strftime("%A") %>’s plan, or edit the minutes by hand below.</p>
+          </div>
+        </div>
+        <%= form_with url: agent_chat_path, class: "flex flex-col gap-2 sm:flex-row sm:items-center" do |chat_form| %>
+          <%= hidden_field_tag :view, "today" %>
+          <%= hidden_field_tag :plan_date, @date.iso8601 %>
+          <%= hidden_field_tag :new_conversation, "1" %>
+          <%= chat_form.label :message, "Ask StudyTrack to adjust this plan", for: "plan-agent-message", class: "sr-only" %>
+          <%= chat_form.text_field :message, id: "plan-agent-message", required: true, maxlength: 2000,
+                placeholder: "“Give Linear Algebra 30 more minutes” or “Make this a lighter 90 min day”",
+                class: "min-h-10 min-w-0 flex-1 rounded-md border border-muted-foreground bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+          <%= chat_form.button class: "inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-foreground px-4 text-xs font-bold text-background transition-opacity duration-fast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:h-11" do %>
+            <%= icon "sparkles", class: "size-3.5" %>Ask StudyTrack
+          <% end %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <%= form_with url: day_plan_path(@date), method: :patch, class: "space-y-6 text-sm" do |form| %>
+    <%= hidden_field_tag :expected_revision, @plan.revision %>
+    <%= hidden_field_tag :operation_id, @operation_id %>
+    <%= hidden_field_tag "item_ids[]", "", id: nil %>
+    <% @hidden_selection.each do |id| %><%= hidden_field_tag "item_ids[]", id, id: nil %><% end %>
+
+    <% palette = CoursePalette.new %>
+    <section aria-labelledby="plan-targets">
+      <%= render RubyUI::Card.new(class: "space-y-4 bg-card p-4 shadow-card sm:p-6") do %>
+        <header class="space-y-1">
+          <h2 id="plan-targets" class="font-display text-2xl font-semibold">Course targets</h2>
+          <% if @courses.any? %>
+            <p class="text-muted-foreground">Enter the total minutes for each course. Move minutes between courses to keep the day the same size. Leave a target blank to remove it.</p>
+          <% end %>
+        </header>
+        <% if @courses.empty? %>
+          <div class="flex items-start gap-3 border-t pt-4">
+            <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><%= icon "calendar", class: "size-4" %></span>
+            <div class="min-w-0">
+              <p class="font-semibold">No courses to plan yet.</p>
+              <p class="text-muted-foreground">Add a course before setting study targets.</p>
+            </div>
+          </div>
+        <% else %>
+          <div class="divide-y border-y">
+            <% @courses.each do |course| %>
+              <% entry = @entries.fetch(course.id, {}) %>
+              <% recorded = @activity.minutes_for(course) %>
+              <fieldset class="min-w-0 py-4" id="<%= dom_id(course, :plan) %>">
+                <legend class="sr-only"><%= course.name %></legend>
+                <div class="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] md:gap-4">
+                  <p class="flex min-w-0 items-start gap-2 font-bold md:pt-2" aria-hidden="true">
+                    <span class="mt-1.5 size-2 shrink-0 rounded-full <%= palette.fill(course) %>"></span>
+                    <span class="min-w-0 wrap-anywhere"><%= course.name %></span>
+                  </p>
+                  <%= hidden_field_tag "allocations[][course_id]", course.id, id: nil %>
+                  <div class="grid min-w-0 content-start gap-1.5">
+                    <%= label_tag "minutes_#{course.id}", "Target minutes", class: "font-semibold" %>
+                    <%= render RubyUI::Input.new(type: :number, name: "allocations[][minutes]", id: "minutes_#{course.id}", value: entry[:minutes],
+                          min: 0, max: 1440, step: 1, inputmode: "numeric", aria: { describedby: "remaining_#{course.id}" },
+                          class: "min-w-0 border-muted-foreground tabular-nums max-sm:min-h-11") %>
+                    <p id="remaining_<%= course.id %>" class="text-xs tabular-nums text-muted-foreground"><%= recorded %> min recorded · <%= [entry[:minutes].to_i - recorded, 0].max %> min left</p>
+                  </div>
+                </div>
+              </fieldset>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+    </section>
+
+    <% if @plan_items.any? %>
+      <section aria-labelledby="plan-items">
+        <%= render RubyUI::Card.new(class: "space-y-3 bg-card p-4 shadow-card sm:p-6") do %>
+          <h2 id="plan-items" class="font-display text-2xl font-semibold">Selected work</h2>
+          <ul class="divide-y border-t" role="list">
+            <% @plan_items.each do |item| %>
+              <li>
+                <label class="group flex min-h-11 cursor-pointer items-center gap-3 py-1.5 sm:min-h-9">
+                  <span class="relative inline-flex size-11 shrink-0 items-center justify-center sm:size-6">
+                    <%= check_box_tag "item_ids[]", item.id, @selected_ids.include?(item.id), id: nil,
+                          class: "peer absolute size-full cursor-pointer appearance-none opacity-0" %>
+                    <span class="pointer-events-none size-4 rounded-sm border border-muted-foreground bg-card group-hover:border-primary peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" aria-hidden="true"></span>
+                    <%= icon "check", class: "pointer-events-none absolute hidden size-3 text-primary-foreground peer-checked:block" %>
+                  </span>
+                  <span class="min-w-0 wrap-anywhere">
+                    <span class="block font-semibold"><%= [item.label, item.title.presence].compact.join(" · ") %></span>
+                    <span class="block text-xs text-muted-foreground"><%= item.list.course.name %></span>
+                  </span>
+                </label>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </section>
+    <% end %>
+
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <%= link_to "Cancel", root_path, class: "inline-flex min-h-9 items-center rounded-md px-4 font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      <%= render RubyUI::Button.new(type: :submit, name: "decision", value: "rest", variant: :outline, class: "bg-card max-sm:min-h-11",
+            data: { turbo_confirm: "Clear the day’s targets and mark it as rest?" }) { "Mark rest day" } %>
+      <% if @plan.baseline %>
+        <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { "Save changes" } %>
+      <% elsif @courses.any? %>
+        <%= render RubyUI::Button.new(type: :submit, name: "decision", value: "provisional", variant: :outline, class: "bg-card max-sm:min-h-11") { "Save provisional" } %>
+        <%= render RubyUI::Button.new(type: :submit, name: "decision", value: "agree", class: "max-sm:min-h-11") { "Agree to plan" } %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

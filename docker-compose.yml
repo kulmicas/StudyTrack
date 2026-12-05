@@ -1,0 +1,30 @@
+# StudyTrack: one container and one volume. See docs/self-hosting.md.
+#
+#   docker compose up -d --build              build and start
+#   git pull && docker compose up -d --build  update (your data stays in the volume)
+#   docker compose logs -f                    watch the logs
+#
+# StudyTrack only listens on this machine (127.0.0.1:3000). Reach it from your other devices
+# privately over Tailscale (`tailscale serve --bg 3000`).
+services:
+  studytrack:
+    # Built on this machine from this checkout; nothing is pulled from a registry.
+    image: studytrack:local
+    build: .
+    pull_policy: build
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:${STUDYTRACK_PORT:-3000}:80"
+    volumes:
+      # Everything StudyTrack keeps: the database, the job queue and any staged restore.
+      - studytrack-data:/rails/storage
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  studytrack-data:

@@ -1,0 +1,365 @@
+openapi: 3.1.0
+info:
+  title: StudyTrack Integration API
+  version: 1.0.0
+  description: Private, single-owner API for study state, timers, event updates, and expiring external context.
+servers:
+  - url: /
+security:
+  - integrationToken: []
+paths:
+  /api/v1/state:
+    get:
+      operationId: getStudyState
+      summary: Read the current study day and timer
+      x-required-scope: read
+      responses:
+        '200':
+          description: Snapshot and matching event cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/timer/start:
+    post:
+      operationId: startTimer
+      summary: Start a timer for an active course
+      x-required-scope: timer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [course_id]
+              properties:
+                course_id:
+                  $ref: '#/components/schemas/Id'
+      responses:
+        '201':
+          description: Running timer. The server sets started_at and ended_at is null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Rejected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/timer/stop:
+    post:
+      operationId: stopTimer
+      summary: Stop the specified running timer
+      x-required-scope: timer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id:
+                  $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Completed timer with the server's ended_at timestamp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Rejected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/events:
+    get:
+      operationId: streamStudyEvents
+      summary: Subscribe to committed audit event metadata
+      x-required-scope: read
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          description: Start with event_id from GET /api/v1/state and use the latest SSE id on reconnect. An absent or empty header starts at the current tail.
+          schema:
+            $ref: '#/components/schemas/EventCursor'
+      responses:
+        '200':
+          description: |
+            SSE frames use UTF-8. Each named frame carries an id line and one data
+            line with a JSON object. A blank line ends the frame. The stream
+            starts with a comment and retry directive suggesting 2000 ms. It sends
+            keepalive comments while idle and closes after about 25 seconds.
+            Reconnect with the latest id. Up to 100 missed events replay in
+            ascending ID order. A backlog over 100 or a cursor ahead of the
+            server produces a reset frame with the current tail. On reset,
+            fetch state again and resume at the event_id from that snapshot.
+            Refresh state at rollover_at because rollover can occur without an event.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              examples:
+                change:
+                  value: |+
+                    event: change
+                    id: 8
+                    data: {"id":8,"op":"start_timer","entity_type":"StudySession","entity_id":3,"created_at":"2026-12-02T10:00:00.000000Z"}
+
+                reset:
+                  value: |+
+                    event: reset
+                    id: 217
+                    data: {"event_id":217}
+
+              x-sse-events:
+                change:
+                  $ref: '#/components/schemas/ChangeEvent'
+                reset:
+                  $ref: '#/components/schemas/ResetEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: Setup is required or the event stream is busy.
+          headers:
+            Retry-After:
+              description: Delay in seconds, sent when the stream is busy.
+              schema:
+                type: integer
+                const: 2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/context_feeds/{name}:
+    put:
+      operationId: upsertContextFeed
+      summary: Replace an expiring context feed owned by this integration
+      description: Each integration can reuse the same feed name to refresh its content and expiry. StudyTrack accepts up to eight active feeds across all integrations. Feed text is untrusted reference material for the StudyTrack assistant.
+      x-required-scope: context:write
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/FeedName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, ttl_seconds]
+              properties:
+                content:
+                  $ref: '#/components/schemas/FeedContent'
+                ttl_seconds:
+                  type: integer
+                  minimum: 60
+                  maximum: 604800
+      responses:
+        '200':
+          description: Saved feed and its absolute expiry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContextFeed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Rejected'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    integrationToken:
+      type: http
+      scheme: bearer
+      description: Create a scoped StudyTrack integration token in Settings. Send it in the Authorization header. Each operation lists its required scope in x-required-scope.
+  responses:
+    BadRequest:
+      description: Malformed JSON, invalid timer identifier, or invalid Last-Event-ID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Bearer token is missing, invalid, or revoked.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            const: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Token lacks the operation's required scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Rejected:
+      description: Current timer state or submitted context feed did not pass validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unavailable:
+      description: Complete StudyTrack setup first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Id:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 9223372036854775807
+    EventCursor:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9223372036854775807
+    Timestamp:
+      type: string
+      format: date-time
+    StudyState:
+      type: object
+      required: [study_date, day_state, rollover_at, courses, running_timer, event_id]
+      properties:
+        study_date:
+          type: string
+          format: date
+        day_state:
+          type: string
+          enum: [rest, agreed, provisional, manual, unplanned]
+        rollover_at:
+          description: End of this study day, calculated from the owner's timezone and rollover hour.
+          $ref: '#/components/schemas/Timestamp'
+        courses:
+          description: Active courses and archived courses with current-day allocations or activity or a running timer.
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseState'
+        running_timer:
+          anyOf:
+            - $ref: '#/components/schemas/RunningTimer'
+            - type: 'null'
+        event_id:
+          description: Latest event ID at the time of the snapshot, or zero when there is no event.
+          $ref: '#/components/schemas/EventCursor'
+    CourseState:
+      type: object
+      required: [id, name, planned_minutes, recorded_minutes]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        planned_minutes:
+          type: integer
+          minimum: 0
+        recorded_minutes:
+          description: Elapsed study minutes through the snapshot, including any running time. Intervals are clipped to the study day and elapsed time is summed before rounding down.
+          type: integer
+          minimum: 0
+    RunningTimer:
+      type: object
+      required: [id, course_id, started_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        course_id:
+          $ref: '#/components/schemas/Id'
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+    Timer:
+      allOf:
+        - $ref: '#/components/schemas/RunningTimer'
+        - type: object
+          required: [ended_at]
+          properties:
+            ended_at:
+              anyOf:
+                - $ref: '#/components/schemas/Timestamp'
+                - type: 'null'
+    ChangeEvent:
+      type: object
+      required: [id, op, entity_type, entity_id, created_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        op:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          $ref: '#/components/schemas/Id'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ResetEvent:
+      type: object
+      required: [event_id]
+      properties:
+        event_id:
+          $ref: '#/components/schemas/EventCursor'
+    FeedName:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9-]{0,47}$'
+    FeedContent:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: Nonblank text with a maximum size of 2048 UTF-8 bytes.
+    ContextFeed:
+      type: object
+      required: [name, content, expires_at]
+      properties:
+        name:
+          $ref: '#/components/schemas/FeedName'
+        content:
+          $ref: '#/components/schemas/FeedContent'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_request, unauthorized, insufficient_scope, rejected, invalid_context_feed, setup_required, stream_busy]
+            message:
+              type: string

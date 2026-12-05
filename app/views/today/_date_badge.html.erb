@@ -1,0 +1,6 @@
+<%# Calendar badge: month over day. locals: date:, overdue: false %>
+<time datetime="<%= date.iso8601 %>"
+      class="flex h-[46px] w-10 shrink-0 flex-col items-center justify-center rounded-md border bg-card shadow-xs <%= overdue ? "border-emphasis text-destructive-ink" : "border-border text-foreground" %>">
+  <span class="text-[11px] font-bold uppercase leading-3 <%= overdue ? "" : "text-muted-foreground" %>"><%= date.strftime("%b") %></span>
+  <span class="font-display text-xl font-semibold leading-5"><%= date.day %></span>
+</time>

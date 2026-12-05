@@ -1,0 +1,24 @@
+<%# The hero card: greeting + ring timer, today's focus, and the week's rhythm.
+    Phones: greeting, ring, focus, rhythm (the Figma mobile order).
+    768–1180 px: greeting + ring, rhythm, then focus full width (the Figma's 1180 breakpoint).
+    From 1181 px: focus is the right column and the rhythm grows to fill the left column. %>
+<% local_now = @study_day.timezone.to_local(@now) %>
+<section aria-labelledby="today-greeting"
+         class="grid gap-x-8 rounded-xl border border-border bg-card px-5 pb-5 pt-6 shadow-card md:px-8 md:pb-[18px] md:pt-[26px] min-[1181px]:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)] min-[1181px]:grid-rows-[auto_1fr]">
+  <div class="order-1 flex min-w-0 flex-col items-center gap-6 lg:flex-row lg:items-start lg:justify-between lg:gap-8 min-[1181px]:col-start-1 min-[1181px]:row-start-1">
+    <div class="w-full min-w-0 lg:max-w-[470px] lg:pt-4">
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis"><%= @date.strftime("%A · %-d %B") %></p>
+      <h1 id="today-greeting" class="mt-1 font-display text-[44px] font-semibold leading-[0.94] tracking-[-0.045em] text-foreground md:text-[56px] xl:text-[65px]"><%= greeting(local_now) %></h1>
+      <p class="mt-6 max-w-[470px] text-sm leading-[1.55] text-muted-foreground" data-status-rule="<%= dashboard.status_line.rule %>"><%= dashboard.status_line.text %></p>
+    </div>
+    <%= render "today/ring", dashboard: dashboard %>
+  </div>
+
+  <div class="order-2 mt-6 min-w-0 border-t border-border pt-6 md:order-3 min-[1181px]:order-none min-[1181px]:col-start-2 min-[1181px]:row-span-2 min-[1181px]:row-start-1 min-[1181px]:mt-0 min-[1181px]:border-l min-[1181px]:border-t-0 min-[1181px]:pl-7 min-[1181px]:pt-2">
+    <%= render "today/focus", dashboard: dashboard %>
+  </div>
+
+  <div class="order-3 mt-6 flex min-w-0 flex-col border-t border-border pt-5 md:order-2 md:mt-8 min-[1181px]:order-none min-[1181px]:col-start-1 min-[1181px]:row-start-2">
+    <%= render "today/rhythm", dashboard: dashboard %>
+  </div>
+</section>

@@ -1,0 +1,70 @@
+<% content_for :title, @course.name %>
+<% content_for :topbar do %>
+  <%= link_to courses_path, class: "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9" do %>
+    <%= icon "chevron-left", class: "size-4" %>All courses
+  <% end %>
+<% end %>
+
+<div class="space-y-5 md:space-y-6">
+  <%= render RubyUI::Card.new(class: "bg-card p-5 shadow-card sm:p-7") do %>
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="grid size-11 shrink-0 place-items-center rounded-md text-sm font-bold <%= @palette.soft(@course) %> <%= @palette.ink(@course) %>" aria-hidden="true"><%= course_initials(@course) %></span>
+        <h1 class="min-w-0 break-words font-display text-3xl font-semibold leading-none tracking-tight sm:text-4xl"><%= @course.name %></h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <%= link_to agent_chat_path(view: "course", entity_id: @course.id), class: "inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9" do %>
+          <%= icon "sparkles", class: "size-4" %>Ask StudyTrack
+        <% end %>
+        <% unless @course.archived_at? %>
+          <%= link_to intake_course_path(@course), class: "inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-card px-3 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9" do %>
+            <%= icon "book-open", class: "size-4" %>Import syllabus
+          <% end %>
+        <% end %>
+      </div>
+    </header>
+    <section aria-labelledby="course-brief" class="mt-5 border-t border-border pt-4">
+      <h2 id="course-brief" class="font-display text-xl font-semibold">Course brief</h2>
+      <% if @course.brief_md.present? %>
+        <div class="markdown mt-2 max-w-prose space-y-2 break-words text-sm leading-relaxed text-muted-foreground [&_h3]:font-semibold [&_h3]:text-foreground [&_h4]:font-semibold [&_h4]:text-foreground [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_code]:rounded-sm [&_code]:bg-muted">
+          <%= render_markdown(@course.brief_md, heading_offset: 2) %>
+        </div>
+      <% else %>
+        <p class="mt-1 text-sm text-muted-foreground">Ask StudyTrack to write a brief from your syllabus.</p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if @intake_event %>
+    <%= render "courses/import_change", event: @intake_event %>
+  <% end %>
+
+  <div class="grid items-start gap-5 md:gap-6 min-[1181px]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+    <section class="commitments min-w-0 space-y-3" aria-labelledby="commitments">
+      <h2 class="font-display text-2xl font-semibold leading-tight" id="commitments">Commitments</h2>
+      <% if @commitments.empty? %>
+        <%= render "courses/empty", title: "No commitments yet", icon_name: "flag",
+              body: "Exams and deadlines you add show up here as countdowns." %>
+      <% else %>
+        <ul class="grid gap-3 sm:max-[1181px]:grid-cols-2" role="list">
+          <% @commitments.each do |commitment| %>
+            <%= render "courses/commitment", commitment: commitment, study_day: @study_day %>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+
+    <section class="min-w-0 space-y-3" aria-labelledby="coursework">
+      <h2 class="font-display text-2xl font-semibold leading-tight" id="coursework">Coursework</h2>
+      <%# The implicit Loose list only shows once it holds something. %>
+      <% lists = @lists.reject { |list| implicit_loose_list?(list) && @facts.fetch(list).items.empty? } %>
+      <% lists.each do |list| %>
+        <%= render "courses/list", list: list, facts: @facts.fetch(list) %>
+      <% end %>
+      <% if lists.empty? %>
+        <%= render "courses/empty", title: "No coursework yet", icon_name: "list-checks",
+              body: "Import a syllabus or ask StudyTrack to add work for this course." %>
+      <% end %>
+    </section>
+  </div>
+</div>

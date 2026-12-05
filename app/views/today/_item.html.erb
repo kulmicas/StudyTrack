@@ -1,0 +1,24 @@
+<%# One coursework item with a completion checkbox (PATCH item_completion). locals: item:, show_course: false %>
+<% course = item.list.course %>
+<li id="<%= dom_id(item) %>" class="<%= "is-done" if item.done? %>">
+  <%= form_with url: item_completion_path(item), method: :patch, data: { controller: "submit-on-change" } do %>
+    <%= hidden_field_tag "done", "0", id: nil %>
+    <label class="group flex min-h-11 cursor-pointer items-center gap-2.5 py-1 sm:min-h-7">
+      <%# The input is an invisible 44px (24px from sm) hit area; the box beside it draws the checkbox. %>
+      <span class="relative inline-flex size-[18px] shrink-0 items-center justify-center">
+        <%= check_box_tag "done", "1", item.done?, id: nil, data: { action: "change->submit-on-change#submit" },
+              class: "peer absolute size-11 cursor-pointer appearance-none opacity-0 sm:size-6" %>
+        <span class="pointer-events-none size-[18px] rounded-[4px] border border-input bg-card transition-colors duration-fast group-hover:border-primary peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" aria-hidden="true"></span>
+        <%= icon "check", class: "pointer-events-none absolute hidden size-3 text-primary-foreground peer-checked:block" %>
+      </span>
+      <span class="min-w-0 text-xs font-semibold leading-[1.35] text-foreground/85 <%= "text-muted-foreground line-through" if item.done? %>">
+        <span class="item-label"><%= item.label %></span><% if item.title.present? && local_assigns[:show_course] %> <span class="item-title font-normal"><%= item.title %></span><% end %>
+        <% if local_assigns[:show_course] %>
+          <span class="mt-0.5 block text-[11px] font-normal text-muted-foreground no-underline">
+            <span class="item-course"><%= course.name %></span> · <span class="item-list"><%= item.list.name %></span>
+          </span>
+        <% end %>
+      </span>
+    </label>
+  <% end %>
+</li>

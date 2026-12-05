@@ -1,0 +1,138 @@
+<% page = @page %>
+<% content_for :title, "Set up your courses" %>
+<% content_for :head, turbo_refreshes_with(method: :morph, scroll: :preserve) %>
+<% content_for :topbar do %>
+  <div class="min-w-0">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Setup</p>
+    <p class="truncate font-display text-lg font-bold leading-tight text-foreground">Set up your courses</p>
+  </div>
+<% end %>
+<% content_for :topbar_actions do %>
+  <%= link_to root_path,
+        class: "inline-flex h-9 items-center gap-1.5 rounded-[7px] border border-input bg-card px-3.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted max-sm:h-11" do %>
+    <span><%= page.ready? ? "Go to Today" : "Skip to Today" %></span><%= icon "chevron-right", class: "size-4" %>
+  <% end %>
+<% end %>
+
+<div class="mx-auto flex w-full max-w-[760px] flex-col gap-6 md:gap-7" data-controller="chat"
+     data-action="turbo:morph@document->chat#reveal" data-chat-scroll-value="true">
+  <%= turbo_stream_from Current.user, :chat, class: "hidden", data: { chat_target: "subscription" } %>
+  <%= turbo_stream_from Current.user, :onboarding, class: "hidden" %>
+
+  <header class="flex flex-col gap-2 pt-1 md:pt-3">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis">
+      <%= page.courses.empty? ? "First run" : "Course setup" %>
+    </p>
+    <h1 class="font-display text-[38px] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground md:text-[48px]">
+      <% if page.ready? %>You’re set for today
+      <% elsif page.courses.any? %>Add more courses, or plan today
+      <% else %>What are you studying?<% end %>
+    </h1>
+    <p class="max-w-[560px] text-sm leading-[1.55] text-muted-foreground">
+      <% if page.ready? %>
+        Your courses and today’s plan are ready. Head to Today to start your first session, or keep adjusting here.
+      <% elsif page.courses.any? %>
+        Paste another course, answer a quick detail, or ask StudyTrack to build today’s plan when you’re ready.
+      <% else %>
+        Dump whatever you have for a course — a syllabus, Moodle page, deadline list, or rough notes. StudyTrack sorts it into courses, deadlines, and coursework, then plans today.
+      <% end %>
+    </p>
+  </header>
+
+  <%= render "onboardings/progress", page: %>
+
+  <% how_it_works = [
+    ["1 · Set up by chat", "sparkles", "Paste a syllabus, Moodle copy, or rough notes. StudyTrack pulls out courses, deadlines, and checkable work."],
+    ["2 · Daily budgets, no schedule", "timer", "Each day gets minutes per course — never rigid clock blocks. Pick a course on Today and start the timer."],
+    ["3 · Evening check-in", "calendar", "Spend two minutes closing the day. StudyTrack reviews how it went and builds tomorrow’s plan."]
+  ] %>
+  <% if page.thread.empty? %>
+    <section aria-labelledby="how-studytrack-works" class="rounded-xl border border-border bg-card p-4 shadow-card sm:p-5">
+      <h2 id="how-studytrack-works" class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">How StudyTrack works</h2>
+      <ol class="mt-3 grid gap-4 sm:grid-cols-3" role="list">
+        <% how_it_works.each do |title, icon_name, body| %>
+          <li class="flex min-w-0 flex-col gap-1.5">
+            <span class="inline-flex size-8 items-center justify-center rounded-full bg-muted text-foreground" aria-hidden="true">
+              <%= icon icon_name, class: "size-4" %>
+            </span>
+            <p class="text-[13px] font-semibold text-foreground"><%= title %></p>
+            <p class="text-xs leading-5 text-muted-foreground"><%= body %></p>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% else %>
+    <details class="group rounded-xl border border-border bg-card shadow-card">
+      <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-xs font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span class="flex items-center gap-2">
+          <%= icon "info", class: "size-4 shrink-0 text-muted-foreground" %>
+          <span>How StudyTrack works</span>
+        </span>
+        <%= icon "chevron-down", class: "size-4 shrink-0 text-muted-foreground transition-transform duration-fast group-open:rotate-180" %>
+      </summary>
+      <ol class="grid gap-4 border-t border-border p-4 sm:grid-cols-3 sm:p-5" role="list">
+        <% how_it_works.each do |title, icon_name, body| %>
+          <li class="flex min-w-0 flex-col gap-1.5">
+            <span class="inline-flex size-8 items-center justify-center rounded-full bg-muted text-foreground" aria-hidden="true">
+              <%= icon icon_name, class: "size-4" %>
+            </span>
+            <p class="text-[13px] font-semibold text-foreground"><%= title %></p>
+            <p class="text-xs leading-5 text-muted-foreground"><%= body %></p>
+          </li>
+        <% end %>
+      </ol>
+    </details>
+  <% end %>
+
+  <%# Shown here instead of by the layout, so it sits by the conversation. %>
+  <% alert = @chat_error || flash[:alert] %>
+  <% flash.delete(:alert) %>
+  <% if alert %>
+    <p class="flex items-start gap-2 rounded-lg border border-emphasis-border bg-emphasis-soft px-3.5 py-2.5 text-[13px] text-destructive-ink" role="alert">
+      <%= icon "circle-alert", class: "mt-0.5 size-4 shrink-0" %><%= alert %>
+    </p>
+  <% end %>
+
+  <section class="flex flex-col gap-6" aria-label="Course setup conversation" data-chat-target="thread">
+    <% if page.thread.empty? %>
+      <div class="flex items-start gap-3">
+        <span class="mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar text-highlight" aria-hidden="true">
+          <%= icon "sparkles", class: "size-4" %>
+        </span>
+        <div class="min-w-0 flex-1 rounded-xl border border-border bg-card px-4 py-4 shadow-card sm:px-5">
+          <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">StudyTrack</p>
+          <p class="mt-1.5 text-sm leading-relaxed text-foreground">
+            Start with one course or all of them at once. Paste whatever you already have, and I’ll pull out the course brief, deadlines, and checkable coursework — everything stays editable with Undo.
+          </p>
+          <p class="mt-2.5 text-xs font-semibold text-muted-foreground">Things you can paste or type:</p>
+          <ul class="mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-muted-foreground">
+            <li>A PDF syllabus, text excerpt, or copy-pasted Moodle course page</li>
+            <li>Quick notes: “Linear Algebra — weekly problem sets Fridays at 16:00, midterm May 18, Ch. 1–6”</li>
+            <li>Your preferences: “Chemistry matters most this term, and I never study on Sundays”</li>
+          </ul>
+          <p class="mt-3 text-xs text-muted-foreground">
+            Every step is optional. You can skip to Today anytime and finish later from a course page or chat.
+          </p>
+        </div>
+      </div>
+    <% end %>
+
+    <% page.thread.each do |turn| %>
+      <%= render "chat/turn", turn:, latest: turn == page.thread.last %>
+    <% end %>
+  </section>
+
+  <% if !page.assistant? %>
+    <%= render "chat/assistant_off" %>
+  <% else %>
+    <% placeholder = if page.courses.empty?
+         "Paste a syllabus, deadlines, or tell StudyTrack what you’re studying…"
+       elsif !page.today_planned?
+         "Paste another course, answer a follow-up, or ask to plan today…"
+       else
+         "Add another course or adjust today’s plan…"
+       end %>
+    <%= render "chat/composer", url: onboarding_agent_chat_path, input_id: "onboarding-message",
+          rows: 4, file_upload: true, message: @message, placeholder: %>
+  <% end %>
+</div>

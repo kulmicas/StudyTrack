@@ -1,0 +1,39 @@
+<% content_for :title, "Today" %>
+<% content_for :topbar do %>
+  <div class="flex items-center gap-3">
+    <button type="button" disabled aria-label="Previous day" class="hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground disabled:opacity-60 sm:inline-flex"><%= icon "chevron-left", class: "size-3.5" %></button>
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Today</p>
+      <time class="block truncate font-display text-lg font-bold leading-tight text-foreground" datetime="<%= @date.iso8601 %>" data-today-date><span class="sm:hidden"><%= @date.strftime("%a, %b %-d") %></span><span class="max-sm:hidden"><%= @date.strftime("%A, %B %-d") %></span></time>
+    </div>
+    <button type="button" disabled aria-label="Next day" class="hidden size-7 items-center justify-center rounded-full border border-border bg-card text-muted-foreground disabled:opacity-60 sm:inline-flex"><%= icon "chevron-right", class: "size-3.5" %></button>
+  </div>
+<% end %>
+<% content_for :topbar_actions do %>
+  <%= link_to check_in_path, class: "hidden h-9 items-center gap-2 rounded-[7px] border border-input bg-card px-3.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted sm:inline-flex" do %>
+    <%= icon "calendar", class: "size-4" %>Evening check-in
+  <% end %>
+  <%= render "today/replan_dialog" if @courses.any? %>
+<% end %>
+
+<div class="flex flex-col gap-5 md:gap-6" data-controller="study-clock"
+     data-action="visibilitychange@document->study-clock#tick pageshow@window->study-clock#tick"
+     data-study-clock-server-now-value="<%= @now.to_f * 1000 %>"
+     data-study-clock-rollover-value="<%= @rollover.to_f * 1000 %>"
+     <% if @running %>data-study-clock-started-at-value="<%= @running.started_at.to_f * 1000 %>"<% end %>>
+  <%# Hidden so the stream tag doesn't take a slot (and a gap) in the column. %>
+  <%= turbo_stream_from Current.user, :today, class: "hidden", data: { study_clock_target: "subscription" } %>
+
+  <%= render "today/tour" if @show_tour %>
+
+  <%= render "today/hero", dashboard: @dashboard %>
+
+  <div class="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.06fr)]">
+    <%= render "today/nudge" %>
+    <%= render "today/evaluations", dashboard: @dashboard %>
+  </div>
+
+  <%= render "today/coming_up", commitments: @commitments, palette: @dashboard.palette %>
+  <%= render "today/also_today", palette: @dashboard.palette %>
+</div>
+

@@ -1,0 +1,39 @@
+<% overdue = commitment.overdue?(study_day) %>
+<% days = commitment.display_days_left(study_day) %>
+<% status = commitment.status_label(study_day) %>
+<li class="min-w-0 rounded-xl border p-4 shadow-card <%= overdue ? "border-emphasis-border bg-emphasis-soft" : "border-border bg-card" %>">
+  <div class="flex items-start gap-3">
+    <%= render "today/date_badge", date: commitment.due_on, overdue: %>
+    <div class="min-w-0 flex-1 break-words">
+      <p class="text-sm font-bold"><%= commitment.title %></p>
+      <p class="mt-0.5 text-xs text-muted-foreground">
+        <%= course_countdown_label(days) %>
+        <%# The deadline's own timezone only when it differs from the owner's. %>
+        <% zone = commitment.due_timezone unless commitment.due_timezone == study_day.timezone.identifier %>
+        <% if commitment.due_time || zone %> · <%= [commitment.due_time, zone].compact.join(" ") %><% end %>
+      </p>
+      <% if commitment.note.present? %>
+        <p class="mt-1 text-xs leading-relaxed text-muted-foreground"><%= commitment.note %></p>
+      <% end %>
+      <% if commitment.kind == "gate" && commitment.evidence_links.any? %>
+        <p class="mt-1 text-xs text-muted-foreground"><%= commitment.completed_evidence_count %> of <%= commitment.evidence_links.size %> linked evidence recorded</p>
+      <% end %>
+    </div>
+  </div>
+  <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 <%= overdue ? "border-emphasis-border" : "border-border" %>">
+    <% if status %>
+      <span class="text-xs font-semibold <%= commitment.outcome == "met" ? "text-success-ink" : overdue ? "text-destructive-ink" : "text-muted-foreground" %>"><%= status %></span>
+    <% end %>
+    <% if commitment.outcome.nil? %>
+      <div class="commitment-outcomes flex flex-wrap gap-2">
+        <% commitment_outcome_actions(commitment, overdue:).each do |label, outcome| %>
+          <%= button_to commitment_outcome_path(commitment), method: :patch, params: { outcome: outcome },
+                class: "inline-flex min-h-11 items-center rounded-md border border-input bg-card px-2.5 text-xs font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:min-h-8",
+                form: { data: { turbo_confirm: ("Drop this commitment?" if outcome == "dropped") } } do %>
+            <%= label %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</li>

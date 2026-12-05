@@ -1,0 +1,66 @@
+<section aria-labelledby="intake-preview">
+  <%= render RubyUI::Card.new(class: "space-y-5 bg-card p-5 shadow-card sm:p-6") do %>
+    <header class="space-y-1">
+      <h2 id="intake-preview" class="font-display text-2xl font-semibold">Review suggested entries</h2>
+      <% if preview_token %>
+        <p class="text-sm text-muted-foreground">Apply the import when the dates and source details look right.</p>
+      <% else %>
+        <p class="text-sm text-muted-foreground">StudyTrack couldn’t find any commitments or checkable work in this excerpt.</p>
+      <% end %>
+    </header>
+
+    <% if proposal.commitments.any? %>
+      <div>
+        <h3 class="text-sm font-bold">Commitments</h3>
+        <ul class="mt-2 divide-y divide-border border-t border-border" role="list">
+          <% proposal.commitments.each do |commitment| %>
+            <li class="space-y-0.5 break-words py-2.5 text-sm">
+              <p class="font-semibold"><%= commitment.fetch(:title) %></p>
+              <% date = Date.iso8601(commitment.fetch(:due_on)) %>
+              <p class="text-muted-foreground"><%= commitment.fetch(:kind).humanize %> · <time datetime="<%= date.iso8601 %>"><%= date.strftime("%-d %b %Y") %></time>
+                <%= [commitment[:due_time], commitment[:due_timezone]].compact.join(" ") %></p>
+              <% if commitment[:note].present? %><p class="text-muted-foreground"><%= commitment[:note] %></p><% end %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if proposal.items.any? %>
+      <div>
+        <h3 class="text-sm font-bold">Coursework</h3>
+        <ul class="mt-2 divide-y divide-border border-t border-border" role="list">
+          <% proposal.items.each do |item| %>
+            <li class="space-y-0.5 break-words py-2.5 text-sm">
+              <p class="font-semibold"><%= item.fetch(:label) %></p>
+              <p class="text-muted-foreground">“<%= item.fetch(:source_ref) %>”</p>
+              <% if item[:due_on] %>
+                <% date = Date.iso8601(item[:due_on]) %>
+                <p class="text-muted-foreground">Due <time datetime="<%= date.iso8601 %>"><%= date.strftime("%-d %b %Y") %></time></p>
+              <% end %>
+              <% if item[:commitment_title] %><p class="text-muted-foreground">Linked to <%= item[:commitment_title] %></p><% end %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if proposal.ambiguities.any? %>
+      <div class="space-y-2 rounded-md border border-emphasis-border bg-emphasis-soft p-3">
+        <h3 class="text-sm font-bold text-destructive-ink">Details to check</h3>
+        <ul class="list-disc space-y-1 break-words pl-5 text-sm text-foreground">
+          <% proposal.ambiguities.each do |note| %>
+            <li><%= note %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if preview_token %>
+      <%= form_with url: intake_course_path(@course), data: { turbo_frame: "_top" } do %>
+        <%= hidden_field_tag :preview_token, preview_token %>
+        <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { "Apply import" } %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

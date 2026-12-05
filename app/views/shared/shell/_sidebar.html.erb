@@ -1,0 +1,67 @@
+<div class="flex min-h-full flex-col px-3 pt-6 pb-4 text-sidebar-foreground">
+  <%= link_to root_path, class: "flex h-[38px] w-fit max-w-full shrink-0 items-center rounded-sm px-0.5 focus-visible:outline-2 focus-visible:outline-sidebar-ring" do %>
+    <%= image_tag "studytrack-logo.png", alt: "StudyTrack", width: 1716, height: 426, class: "h-auto w-[140px] max-w-full" %>
+  <% end %>
+
+  <nav aria-label="Main navigation" class="my-[18px] grid gap-[3px]">
+    <% [
+      ["Today", root_path, "house", "today"],
+      ["Review", progress_path, "chart-column", "progress"],
+      ["Settings", settings_path, "settings", "settings"]
+    ].each do |label, path, icon_name, controller| %>
+      <% current = controller_name == controller || current_page?(path) %>
+      <%= link_to path,
+            class: [shell_nav_class(current, inactive: "text-sidebar-muted"), "min-h-[38px] gap-3 px-2.5 text-xs font-semibold max-sm:min-h-11"],
+            aria: { current: ("page" if current) } do %>
+        <%= button_label label, icon: icon_name %>
+      <% end %>
+    <% end %>
+  </nav>
+
+  <nav aria-label="Courses">
+    <p class="px-2.5 pb-[7px] text-[11px] font-bold tracking-[0.16em] text-sidebar-label uppercase">Courses</p>
+    <% if courses.empty? %>
+      <% current = current_page?(onboarding_path) %>
+      <%= link_to onboarding_path,
+            class: [shell_nav_class(current, inactive: "text-sidebar-muted"), "min-h-[38px] gap-2.5 px-2.5 text-xs font-semibold max-sm:min-h-11"],
+            aria: { current: ("page" if current) } do %>
+        <%= button_label "Set up courses", icon: "plus" %>
+      <% end %>
+    <% else %>
+      <ul class="grid gap-px">
+        <% courses.each do |course| %>
+          <% path = course_path(course.fetch(:id)) %>
+          <% current = current_page?(path) %>
+          <li class="min-w-0">
+            <%= link_to path, class: [shell_nav_class(current, inactive: "text-sidebar-foreground"), "group gap-2 px-[7px] py-[7px] text-[11px]"],
+                  aria: { current: ("page" if current) } do %>
+              <span class="size-[9px] shrink-0 rounded-full bg-course-<%= shell_palette(courses).slot(course.fetch(:id)) %> ring-2 ring-sidebar-muted/15" aria-hidden="true"></span>
+              <span class="grid min-w-0 flex-1">
+                <strong class="truncate font-semibold" title="<%= course.fetch(:name) %>"><%= course.fetch(:name) %></strong>
+                <span class="flex min-w-0 <%= current ? "" : "text-sidebar-label group-hover:text-sidebar-muted" %>" title="<%= course[:deadline] %>">
+                  <% if (deadline = course[:deadline]) %>
+                    <% days = course.fetch(:days_left) %>
+                    <span class="shrink-0"><%= days <= 0 ? "Today" : pluralize(days, "day") %></span>
+                    <span class="@container/deadline min-w-0 flex-1">
+                      <span class="hidden truncate pl-1 @min-[2.5rem]/deadline:block">· <%= deadline %></span>
+                    </span>
+                  <% else %>
+                    No deadline
+                  <% end %>
+                </span>
+              </span>
+              <%= icon "chevron-right", class: "size-3.5" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </nav>
+
+  <div class="mt-auto pt-6">
+    <%= link_to agent_chat_path(new: 1), class: "flex items-center gap-[9px] rounded-md border border-sidebar-border bg-sidebar-raised p-2.5 text-[11px] hover:border-sidebar-muted focus-visible:outline-2 focus-visible:outline-sidebar-ring" do %>
+      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-course-2 text-foreground"><%= icon "sparkles" %></span>
+      <strong class="min-w-0 font-semibold">Ask StudyTrack</strong>
+    <% end %>
+  </div>
+</div>

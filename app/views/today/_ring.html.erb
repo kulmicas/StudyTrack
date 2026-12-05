@@ -1,0 +1,71 @@
+<%# Ring timer. The ring (v2 prototype): one arc per planned course, sized by its share of the plan,
+    a grey track filled in the course colour up to studied / planned. No plan: a dashed grey ring.
+    The centre holds the single timer: elapsed time from the server start (ticked by study-clock)
+    and Stop, or a course select and Start. %>
+<% arcs = dashboard.ring_arcs %>
+<% palette = dashboard.palette %>
+<% total = @activity.total_minutes %>
+<% planned = dashboard.planned_minutes %>
+<% circumference = dashboard.ring_circumference.round(2) %>
+<% radius = TodayDashboard::RING_RADIUS %>
+<% stroke = TodayDashboard::RING_STROKE %>
+<% ring_label = [
+     planned.positive? ? "Today: #{minutes_label(total)} studied of #{minutes_label(planned)} planned" : "Today: #{minutes_label(total)} studied, no plan",
+     *arcs.map { |arc| "#{arc.course.name} #{minutes_label(arc.studied)} of #{minutes_label(arc.planned)}" }
+   ].join(". ") %>
+<% running_slot = @running && palette.slot(@running.course) %>
+<%# 220px ring; the inner radius is ~88px, so the centre stack (≈115px tall, ≤132px wide) stays
+    clear of the stroke with room to spare. %>
+<div class="relative size-[220px] shrink-0">
+  <svg viewBox="0 0 220 220" class="size-full -rotate-90" role="img" aria-label="<%= ring_label %>">
+    <% if arcs.empty? %>
+      <circle cx="110" cy="110" r="<%= radius %>" fill="none" class="stroke-muted" stroke-width="<%= stroke %>" stroke-dasharray="8 8" />
+    <% end %>
+    <% arcs.each do |arc| %>
+      <circle cx="110" cy="110" r="<%= radius %>" fill="none" class="stroke-muted" stroke-width="<%= stroke %>" stroke-linecap="round"
+              stroke-dasharray="<%= arc.length.round(2) %> <%= circumference %>" stroke-dashoffset="<%= -arc.offset.round(2) %>" />
+      <% if arc.filled > 0.5 %>
+        <circle cx="110" cy="110" r="<%= radius %>" fill="none" class="<%= palette.stroke(arc.course) %>" stroke-width="<%= stroke %>" stroke-linecap="round"
+                stroke-dasharray="<%= arc.filled.round(2) %> <%= circumference %>" stroke-dashoffset="<%= -arc.offset.round(2) %>" />
+      <% end %>
+    <% end %>
+  </svg>
+
+  <div class="absolute inset-0 m-auto flex h-[132px] w-[132px] flex-col items-center justify-center text-center">
+    <% if @running %>
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.1em] text-muted-foreground">Studying now</p>
+      <p class="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums tracking-tight text-foreground" role="timer"
+         data-study-clock-target="elapsed" data-format="clock"><%= clock_label(@now - @running.started_at) %></p>
+      <p class="mt-1 flex max-w-[124px] items-center gap-1.5 text-[11px] font-semibold leading-4 text-foreground" title="<%= @running.course.name %>">
+        <span class="size-2 shrink-0 rounded-full bg-course-<%= running_slot %>" aria-hidden="true"></span>
+        <span class="truncate"><%= @running.course.name %></span>
+      </p>
+      <%= button_to timer_path(@running), method: :delete, form: { class: "mt-2.5" },
+            class: "inline-flex h-[34px] items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity duration-fast hover:opacity-90" do %>
+        <%= icon "square", class: "size-3.5" %>Stop
+      <% end %>
+    <% else %>
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.1em] text-muted-foreground"><%= total.positive? ? "Studied today" : "Ready when you are" %></p>
+      <p class="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums tracking-tight text-foreground"><%= minutes_label(total) %></p>
+      <% if @courses.any? %>
+        <% suggested = @allocations.find { |allocation| allocation.minutes > @activity.minutes_for(allocation.course) && allocation.course.archived_at.nil? }&.course_id %>
+        <%= form_with url: timers_path, class: "mt-1 flex flex-col items-center" do |form| %>
+          <label class="relative flex w-[124px] items-center">
+            <span class="sr-only">Course for the timer</span>
+            <%= form.collection_select :course_id, @courses, :id, :name, { selected: suggested || @allocations.first&.course_id },
+                  class: "h-7 max-w-[124px] w-full cursor-pointer appearance-none truncate rounded-md bg-transparent py-0 pl-1.5 pr-5 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" %>
+            <%= icon "chevron-down", class: "pointer-events-none absolute right-1 size-3.5 text-muted-foreground" %>
+          </label>
+          <%= form.button class: "mt-1.5 inline-flex h-[34px] items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity duration-fast hover:opacity-90" do %>
+            <%= icon "play", class: "size-3.5" %>Start
+          <% end %>
+        <% end %>
+      <% else %>
+        <%= link_to onboarding_path,
+              class: "mt-2 inline-flex h-[34px] items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-bold text-background transition-opacity duration-fast hover:opacity-90" do %>
+          <%= icon "sparkles", class: "size-3.5" %>Set up
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,60 @@
+<%# Streaks of meeting the plan, the share of planned time met, and earned milestones. Yellow like
+    Today's self-evaluation card: this is the page's celebration. %>
+<% streak = overview.current_streak %>
+<% best = overview.best_streak %>
+<% week_share = overview.this_week.share %>
+<% month_share = overview.four_week_share %>
+<% milestones = overview.any? ? overview.milestones : [] %>
+<section aria-labelledby="review-streaks" class="h-full min-w-0 rounded-xl border border-highlight-border bg-highlight p-5 text-highlight-foreground shadow-highlight md:p-6">
+  <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em]">Streaks</p>
+  <h2 id="review-streaks" class="mt-0.5 font-display text-[26px] font-semibold leading-none">Days on plan</h2>
+
+  <div class="mt-4 flex items-end gap-3" data-review-streak="<%= streak&.days || 0 %>">
+    <%= icon "flame", class: "mb-1.5 size-7 shrink-0" %>
+    <p class="min-w-0">
+      <span class="font-display text-[64px] font-semibold leading-[0.85] tabular-nums"><%= streak&.days || 0 %></span>
+      <span class="ml-1 text-sm font-semibold"><%= (streak&.days || 0) == 1 ? "day" : "days" %> in a row</span>
+    </p>
+  </div>
+  <p class="mt-2 text-xs leading-5">
+    <% if streak.nil? || streak.days.zero? %>
+      Meet a day’s plan to start a streak. Rest days never break one.
+    <% elsif best.days > streak.days %>
+      Best in <%= overview.span_label %>: <%= best.days %> days, <%= review_range_label(best.from, best.to) %>.
+    <% else %>
+      Your longest run in <%= overview.span_label %>. Rest days never break it.
+    <% end %>
+  </p>
+
+  <dl class="mt-5 grid gap-3 border-t border-highlight-foreground/20 pt-4" aria-label="Planned time met">
+    <% [["Last 7 days", week_share], ["Last 4 weeks", month_share]].each do |label, share| %>
+      <div class="grid grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-3" data-review-share>
+        <dt class="text-xs font-semibold"><%= label %></dt>
+        <dd aria-hidden="true" class="h-2.5 overflow-hidden rounded-full bg-highlight-key">
+          <% if share&.positive? %><span class="block h-full rounded-full bg-highlight-foreground" style="width: <%= share.clamp(0, 100) %>%"></span><% end %>
+        </dd>
+        <dd class="text-right text-sm font-bold tabular-nums"><%= share ? "#{share}%" : "—" %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <p class="mt-3 text-[11px] leading-4">Share of planned time studied, each course counted up to its own target.</p>
+
+  <div class="mt-5 border-t border-highlight-foreground/20 pt-4">
+    <h3 class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em]">Milestones</h3>
+    <% if milestones.any? %>
+      <ul role="list" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2" data-review-milestones>
+        <% milestones.each do |milestone| %>
+          <li class="flex min-w-0 items-center gap-2.5 rounded-md border border-highlight-foreground/25 bg-highlight-key px-3 py-2 shadow-key">
+            <%= icon milestone.icon, class: "size-4 shrink-0" %>
+            <span class="min-w-0">
+              <span class="block text-sm font-bold leading-5"><%= milestone.title %></span>
+              <span class="block text-[11px] leading-4"><%= milestone.detail %></span>
+            </span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="mt-2 text-xs leading-5">Milestones appear here as you reach them: hours logged, a best week, a long run on plan.</p>
+    <% end %>
+  </div>
+</section>

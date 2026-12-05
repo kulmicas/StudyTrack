@@ -1,0 +1,73 @@
+<%# Coming up: past-due commitments ask for an outcome first, then the next deadlines by cutoff,
+    and anything resolved today. Outcomes go to commitment_outcome. locals: commitments:, palette: %>
+<% overdue, rest = commitments.partition { |commitment| commitment.overdue?(@study_day) } %>
+<section aria-labelledby="coming-up" class="commitments">
+  <div class="flex items-end justify-between gap-4 px-0.5">
+    <div>
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Commitments</p>
+      <h2 id="coming-up" class="mt-0.5 font-display text-[28px] font-semibold leading-none text-foreground">Coming up</h2>
+    </div>
+    <%= link_to courses_path, class: "inline-flex min-h-11 items-center gap-1 text-[11px] font-bold text-foreground hover:underline sm:min-h-8" do %>
+      View all <%= icon "chevron-right", class: "size-3.5" %>
+    <% end %>
+  </div>
+
+  <% if commitments.empty? %>
+    <div class="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-input bg-card/60 px-5 py-6">
+      <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><%= icon "flag", class: "size-4" %></span>
+      <div>
+        <p class="text-sm font-bold text-foreground">Nothing due.</p>
+        <p class="text-xs text-muted-foreground">Deadlines you add to a course, or ask StudyTrack to track, show up here.</p>
+      </div>
+    </div>
+  <% else %>
+    <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" role="list">
+      <% overdue.each do |commitment| %>
+        <li class="flex min-h-[148px] gap-3 rounded-xl border border-emphasis-border bg-emphasis-soft p-4">
+          <%= render "today/date_badge", date: commitment.due_on, overdue: true %>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold uppercase tracking-[0.04em] text-destructive-ink">Needs an answer</p>
+            <p class="mt-0.5 text-[13px] font-bold leading-[1.3] text-foreground"><%= outcome_question(commitment) %></p>
+            <p class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span class="size-1.5 shrink-0 rounded-full <%= palette.fill(commitment.course) %>" aria-hidden="true"></span><%= commitment.course.name %>
+            </p>
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+              <% [ [ commitment.completion_action, "met" ], [ "Missed", "missed" ] ].each do |label, outcome| %>
+                <%= button_to label, commitment_outcome_path(commitment), method: :patch, params: { outcome: outcome },
+                      class: "inline-flex min-h-11 items-center rounded-[5px] border border-emphasis-border sm:min-h-7 bg-card px-2.5 text-[11px] font-semibold text-destructive-ink hover:bg-emphasis-soft" %>
+              <% end %>
+            </div>
+          </div>
+        </li>
+      <% end %>
+
+      <% rest.each do |commitment| %>
+        <% days = commitment.display_days_left(@study_day) %>
+        <% status = commitment.status_label(@study_day) %>
+        <li class="flex min-h-[148px] flex-col rounded-xl border border-border bg-card p-4 shadow-card">
+          <div class="flex gap-3">
+            <%= render "today/date_badge", date: commitment.due_on, overdue: false %>
+            <div class="min-w-0">
+              <p class="text-[13px] font-bold leading-[1.3] text-foreground"><%= link_to commitment.title, course_path(commitment.course), class: "hover:underline" %></p>
+              <p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span class="size-1.5 shrink-0 rounded-full <%= palette.fill(commitment.course) %>" aria-hidden="true"></span><span class="truncate"><%= commitment.course.name %></span>
+              </p>
+              <% if commitment.kind == "gate" && commitment.evidence_links.any? %>
+                <p class="mt-1 text-[11px] text-muted-foreground"><%= commitment.completed_evidence_count %> of <%= commitment.evidence_links.size %> linked evidence recorded</p>
+              <% end %>
+            </div>
+          </div>
+          <div class="mt-auto flex min-h-9 items-center justify-between gap-2 border-t border-border pt-2.5">
+            <% if status %>
+              <span class="text-[11px] font-bold <%= commitment.outcome == "met" ? "text-success-ink" : "text-muted-foreground" %>"><%= status %></span>
+            <% else %>
+              <span class="text-[11px] font-bold text-muted-foreground"><%= countdown_label(days) %><% if commitment.due_time %> · <%= commitment.due_time %><% end %></span>
+              <%= button_to commitment.completion_action, commitment_outcome_path(commitment), method: :patch, params: { outcome: "met" },
+                    class: "inline-flex min-h-11 items-center rounded-[5px] border border-input sm:min-h-7 bg-card px-2.5 text-[11px] font-semibold text-foreground hover:bg-muted" %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

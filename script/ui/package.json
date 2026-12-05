@@ -1,0 +1,10 @@
+{
+  "name": "studytrack-ui-check",
+  "private": true,
+  "description": "Layout and accessibility guardrails for StudyTrack screens. Run via script/ui_check.",
+  "type": "module",
+  "dependencies": {
+    "axe-core": "^4.10.0",
+    "playwright-core": "^1.49.0"
+  }
+}

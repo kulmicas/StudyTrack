@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+
+require_relative "../lib/studytrack_database_lock"
+StudytrackDatabaseLock.hold!
+
+require_relative "../config/environment"
+require "solid_queue/cli"
+
+SolidQueue::Cli.start(ARGV)

@@ -1,0 +1,59 @@
+<%# The plan a reply set: tomorrow after a check-in, the rest of today after a re-plan, or today's
+    first plan during onboarding. Live from the allocations.
+    locals: event:, date:, owner:, today: false, onboarding: false, adjust_in_chat: false %>
+<% today = local_assigns[:today] %>
+<% onboarding = local_assigns[:onboarding] %>
+<% rows = Allocation.where(study_date: date).where("minutes > 0").includes(:course).order(:course_id).to_a %>
+<% activity = DayActivity.new(study_day: StudyDay.new(owner), date:, now: Time.current) if today %>
+<% palette = CoursePalette.new %>
+<% total = rows.sum(&:minutes) %>
+<section class="rounded-xl border border-border bg-card px-4 py-3.5 shadow-card sm:px-5 sm:py-4" aria-labelledby="<%= dom_id(event, :tomorrow) %>">
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis"><%= if today then "Rest of today" elsif onboarding then "Today’s plan" else "#{date.strftime("%A")}’s plan" end %></p>
+      <h3 id="<%= dom_id(event, :tomorrow) %>" class="mt-0.5 font-display text-xl font-semibold leading-tight text-foreground">
+        <% if rows.any? && today %><%= minutes_label(rows.sum { |row| [ row.minutes - activity.minutes_for(row.course), 0 ].max }) %> left across <%= pluralize(rows.size, "course") %>
+        <% elsif rows.any? %><%= minutes_label(total) %> across <%= pluralize(rows.size, "course") %>
+        <% elsif DayPlan.for_date(date).rest? %>A rest day
+        <% else %>Nothing planned<% end %>
+      </h3>
+    </div>
+    <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-success/15 text-success-ink" aria-hidden="true"><%= icon "calendar", class: "size-4" %></span>
+  </div>
+  <% if rows.any? %>
+    <ul class="mt-2.5 divide-y divide-border" role="list">
+      <% rows.each do |row| %>
+        <li class="flex items-center gap-2.5 py-2 text-[13px]">
+          <span class="size-2.5 shrink-0 rounded-full <%= palette.fill(row.course) %>" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1 truncate font-semibold text-foreground"><%= row.course.name %></span>
+          <% if today %>
+            <% recorded = activity.minutes_for(row.course) %>
+            <span class="shrink-0 tabular-nums text-muted-foreground"><span class="font-semibold text-foreground"><%= [ row.minutes - recorded, 0 ].max %> min left</span> · <%= recorded %> done</span>
+          <% else %>
+            <span class="shrink-0 tabular-nums text-muted-foreground"><%= row.minutes %> min</span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <div class="mt-3 flex flex-wrap items-center gap-2">
+    <% if local_assigns[:adjust_in_chat] %>
+      <%= link_to check_in_path(study_date: (date - 1).iso8601, anchor: check_in_composer_id(date - 1)),
+            data: { action: "click->chat#jumpToComposer" },
+            class: "inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-sm:h-11" do %>
+        <%= icon "message-circle", class: "size-3.5" %>Adjust in chat
+      <% end %>
+    <% else %>
+      <%= link_to root_path, class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+        <%= icon(onboarding ? "play" : "chevron-left", class: "size-3.5") %><%= onboarding ? "Open Today" : "Back to Today" %>
+      <% end %>
+      <%= link_to edit_day_plan_path(date), class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+        <%= icon "pencil", class: "size-3.5" %>Edit the plan
+      <% end %>
+    <% end %>
+    <%= button_to undo_agent_chat_path(event), aria: { label: "Undo plan for #{today || onboarding ? "today" : date.strftime("%A")}" },
+          class: "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-destructive-ink hover:bg-emphasis-soft max-sm:h-11" do %>
+      <%= icon "undo-2", class: "size-3.5" %>Undo plan
+    <% end %>
+  </div>
+</section>

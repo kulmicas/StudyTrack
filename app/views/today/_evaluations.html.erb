@@ -1,0 +1,47 @@
+<%# Self-evaluations: the owner's check-in rating (1–5) for each of the last seven study days. %>
+<% average = dashboard.evaluation_average %>
+<% open_label = { open: "Reflect on today", failed: "Finish today’s check-in", pending: "Check-in sent", saved: "Today’s check-in", done: "Today’s check-in" }.fetch(@check_in_state) %>
+<section aria-labelledby="self-evaluations"
+         class="flex flex-col rounded-xl border border-highlight-border bg-highlight px-5 py-5 text-highlight-foreground shadow-highlight md:px-6 md:py-[22px]">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em]">Last 7 days</p>
+      <h2 id="self-evaluations" class="mt-0.5 font-display text-[26px] font-semibold leading-none">Self-evaluations</h2>
+    </div>
+    <p class="flex shrink-0 flex-col items-center rounded-md bg-highlight-foreground px-2 pb-1 pt-1.5 text-highlight-key">
+      <span class="font-display text-2xl font-semibold leading-6"><%= average || "—" %></span>
+      <span class="text-[11px] font-bold uppercase leading-4 tracking-[0.08em]">avg<span class="sr-only"> rating out of 5</span></span>
+    </p>
+  </div>
+
+  <ol class="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7 md:gap-2.5" role="list">
+    <% dashboard.evaluations.each do |evaluation| %>
+      <% value, description = case evaluation.state
+           when :rated then [ evaluation.rating.to_s, "#{evaluation.rating} out of 5" ]
+           when :rest then [ "–", "rest day" ]
+           when :open then [ "·", "not evaluated yet" ]
+           else [ "·", "no check-in" ]
+           end %>
+      <li class="flex h-[70px] flex-col items-center justify-center gap-0.5 rounded-md shadow-key
+                 <%= { rated: "border border-highlight-foreground/30 bg-highlight-key",
+                       rest: "border border-highlight-foreground/20 bg-highlight-key/50",
+                       open: "border border-dashed border-highlight-foreground bg-highlight-key/70",
+                       missing: "border border-highlight-foreground/20 bg-highlight-key/50" }.fetch(evaluation.state) %>">
+        <span class="text-xl font-bold leading-6" aria-hidden="true"><%= value %></span>
+        <span class="text-[11px] font-semibold uppercase leading-4" aria-hidden="true"><%= evaluation.date.strftime("%a")[0] %></span>
+        <span class="sr-only"><%= evaluation.date.strftime("%A %-d %B") %>: <%= description %></span>
+      </li>
+    <% end %>
+  </ol>
+
+  <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+    <%= link_to check_in_path, class: "inline-flex min-h-11 items-center gap-1 text-xs font-bold hover:underline sm:min-h-7" do %>
+      <%= open_label %> <%= icon "chevron-right", class: "size-3.5" %>
+    <% end %>
+    <% if average.nil? %>
+      <p class="text-xs">No check-ins yet. Rate your day each evening and the week fills in.</p>
+    <% elsif @check_in_state == :done && @check_in&.verdict %>
+      <p class="min-w-0 flex-1 truncate text-xs" title="<%= @check_in.verdict %>"><%= @check_in.verdict %></p>
+    <% end %>
+  </div>
+</section>

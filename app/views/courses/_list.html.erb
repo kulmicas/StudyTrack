@@ -1,0 +1,22 @@
+<section id="<%= dom_id(list) %>" class="list-section scroll-mt-20" aria-labelledby="<%= dom_id(list, :heading) %>">
+  <%= render RubyUI::Card.new(class: "bg-card shadow-card") do %>
+    <header class="space-y-1 px-4 py-3 sm:px-5">
+      <h3 id="<%= dom_id(list, :heading) %>" class="break-words font-display text-xl font-semibold"><%= list.name %></h3>
+      <% if list.done_means.present? %>
+        <p class="break-words text-sm text-muted-foreground"><%= list.done_means %></p>
+      <% end %>
+      <% parts = list_fact_parts(list, facts, slipped_class: "font-semibold text-destructive-ink") %>
+      <% if parts.any? %>
+        <p class="list-facts break-words text-xs tabular-nums text-muted-foreground"><%= safe_join(parts, " · ") %></p>
+      <% end %>
+    </header>
+
+    <% if facts.items.any? %>
+      <ul class="item-checklist divide-y divide-border border-t border-border" role="list">
+        <%= render partial: "courses/item", collection: facts.items %>
+      </ul>
+    <% else %>
+      <p class="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">No items yet. Import a syllabus or share a reading list with StudyTrack.</p>
+    <% end %>
+  <% end %>
+</section>

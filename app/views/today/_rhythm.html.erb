@@ -1,0 +1,53 @@
+<%# Your study rhythm: minutes per course for the last seven study days, as stacked CSS bars.
+    Each day carries a screen-reader sentence, so the chart never relies on colour or shape alone. %>
+<% palette = dashboard.palette %>
+<% peak = [ dashboard.week_peak, 1 ].max %>
+<section aria-labelledby="study-rhythm" class="grid flex-1 gap-5 lg:grid-cols-[170px_minmax(0,1fr)] lg:gap-7">
+  <div class="flex flex-col">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Last 7 days</p>
+    <h2 id="study-rhythm" class="mt-0.5 font-display text-2xl font-semibold leading-[1.02] text-foreground">Your study rhythm</h2>
+    <p class="mt-2 text-[11px] leading-4 text-muted-foreground">
+      <% if dashboard.week_minutes.positive? %>
+        <%= minutes_label(dashboard.week_minutes) %> across <%= pluralize(dashboard.week_study_days, "study day") %>.
+      <% else %>
+        No sessions yet this week. Start the timer and your week fills in here.
+      <% end %>
+    </p>
+    <%= link_to progress_path, class: "mt-1 inline-flex min-h-11 items-center sm:min-h-6 gap-1 self-start text-[11px] font-bold text-foreground hover:underline lg:mt-auto" do %>
+      Open full review <%= icon "chevron-right", class: "size-3.5" %>
+    <% end %>
+  </div>
+
+  <%# Bars are sized with flex-grow (minutes vs the week's peak), so the chart fills the height the
+      hero gives it instead of leaving a dead band. %>
+  <ol class="grid min-h-[170px] grid-cols-7 gap-1.5 sm:gap-3" role="list" aria-label="Minutes studied per day">
+    <% dashboard.week.each do |day| %>
+      <li class="flex min-w-0 flex-col items-center gap-1.5">
+        <span class="sr-only">
+          <%= day.date.strftime("%A %-d %B") %><%= " (today)" if day.today %>:
+          <% if day.studied? %><%= minutes_label(day.minutes) %>. <%= day.segments.map { |segment| "#{segment.course.name} #{minutes_label(segment.minutes)}" }.join(", ") %>.
+          <% elsif day.rest %>rest day.<% else %>no study.<% end %>
+        </span>
+        <span class="flex w-full flex-1 flex-col items-center" aria-hidden="true">
+          <span class="flex flex-col justify-end pb-1" style="flex: <%= day.studied? ? peak - day.minutes : 1 %> 1 0px">
+            <span class="whitespace-nowrap text-[11px] leading-4 tabular-nums text-muted-foreground">
+              <% if day.rest && !day.studied? %>Rest
+              <% else %><span class="sm:hidden"><%= compact_minutes(day.minutes) %></span><span class="max-sm:hidden"><%= short_minutes(day.minutes) %></span><% end %>
+            </span>
+          </span>
+          <% if day.studied? %>
+            <span class="flex min-h-3.5 w-full max-w-11 flex-col-reverse overflow-hidden rounded-t-[3px]" style="flex: <%= day.minutes %> 1 0px">
+              <% day.segments.each do |segment| %>
+                <i class="block <%= palette.fill(segment.course) %>" style="flex: <%= segment.minutes %> 1 0px" title="<%= segment.course.name %> · <%= segment.minutes %> min"></i>
+              <% end %>
+            </span>
+          <% else %>
+            <span class="h-1 w-full max-w-11 shrink-0 <%= day.rest ? "border-t border-dashed border-muted-foreground" : "rounded-t-[2px] bg-muted" %>"></span>
+          <% end %>
+        </span>
+        <span class="text-[11px] font-bold leading-4 <%= day.today ? "text-emphasis" : "text-muted-foreground" %>" aria-hidden="true"><%= day.date.strftime("%a") %></span>
+        <span class="size-1 rounded-full <%= day.today ? "bg-emphasis" : "bg-transparent" %>" aria-hidden="true"></span>
+      </li>
+    <% end %>
+  </ol>
+</section>

@@ -1,0 +1,39 @@
+<%# Message box for the assistant. locals: placeholder:, check_in_date: nil (follow-ups to a check-in),
+    context: {} (the page the chat is about), message: nil, url: agent_chat_path, input_id: nil,
+    rows: 2, file_upload: false %>
+<% input_id = local_assigns[:input_id] || (local_assigns[:check_in_date] ? check_in_composer_id(check_in_date) : "message") %>
+<% url = local_assigns[:url] || agent_chat_path %>
+<% rows = local_assigns.fetch(:rows, 2) %>
+<% file_upload = local_assigns.fetch(:file_upload, false) %>
+<%= form_with url:, class: "flex flex-col gap-1.5", data: { action: "turbo:submit-end->chat#sent" } do |form| %>
+  <% if local_assigns[:check_in_date] %>
+    <%= hidden_field_tag :check_in_date, check_in_date.iso8601 %>
+  <% else %>
+    <% local_assigns.fetch(:context, {}).each do |key, value| %><%= hidden_field_tag key, value %><% end %>
+  <% end %>
+  <%= form.label :message, "Message StudyTrack", for: input_id, class: "sr-only" %>
+  <div class="flex items-end gap-2 rounded-xl border border-input bg-card p-2 pl-4 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+    <%= form.text_area :message, id: input_id, value: local_assigns[:message], rows:, required: true, maxlength: AgentTurn::MAX_MESSAGE_LENGTH, placeholder:,
+          data: { action: "keydown->chat#submitOnEnter", chat_target: "input" },
+          class: "min-h-11 flex-1 scroll-my-24 #{rows > 2 ? "resize-y" : "resize-none"} bg-transparent py-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground" %>
+    <button type="submit" aria-label="Send message"
+            class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/90 sm:size-10">
+      <%= icon "arrow-up", class: "size-4" %>
+    </button>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-2 pl-1">
+    <p class="text-[11px] text-muted-foreground max-sm:hidden">Enter sends, Shift + Enter adds a line.</p>
+    <% if file_upload %>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted focus-within:outline-2 focus-within:outline-ring max-sm:min-h-11">
+          <%= icon "upload", class: "size-3.5" %>
+          <span>Upload PDF or text</span>
+          <input type="file" accept=".pdf,.txt,.md,.markdown,.csv,application/pdf,text/plain,text/markdown" class="sr-only"
+                 data-extract-url="<%= syllabus_extract_path %>"
+                 data-action="change->chat#loadFile">
+        </label>
+        <span role="status" class="text-xs text-muted-foreground" data-chat-target="fileStatus"></span>
+      </div>
+    <% end %>
+  </div>
+<% end %>

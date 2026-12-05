@@ -1,0 +1,14 @@
+<%# Shown instead of the composer when no provider, model or key is set. locals: saved: false %>
+<div class="flex items-start gap-3 rounded-xl border border-border bg-card px-4 py-3.5 shadow-card sm:px-5 sm:py-4" role="status">
+  <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><%= icon "moon", class: "size-4" %></span>
+  <div class="min-w-0 flex-1">
+    <p class="text-sm font-semibold text-foreground">The assistant is off</p>
+    <p class="mt-0.5 text-[13px] leading-5 text-muted-foreground">
+      <% if local_assigns[:saved] %>Your check-in is saved. To have StudyTrack review the day and plan tomorrow, choose a provider and add an API key.
+      <% else %>Choose a provider and add an API key to chat with StudyTrack.<% end %>
+    </p>
+    <%= link_to settings_path, class: "mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+      <%= icon "settings", class: "size-3.5" %>Open Settings
+    <% end %>
+  </div>
+</div>

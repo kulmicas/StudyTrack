@@ -1,0 +1,10 @@
+development: &solid
+  adapter: solid_cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.hour
+
+test:
+  adapter: test
+
+production:
+  <<: *solid

@@ -1,0 +1,11 @@
+<% first_item = items.first %>
+<% heading = dom_id(first_item, :planned_group) %>
+<li class="py-1">
+  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+    <h4 id="<%= heading %>" class="min-w-0 break-words text-xs font-semibold text-foreground"><%= first_item.list.name %> · <%= first_item.group_label %></h4>
+    <p class="list-facts break-words text-xs tabular-nums text-muted-foreground"><%= items.count(&:done?) %> of <%= items.size %> done</p>
+  </div>
+  <ul class="space-y-0.5 border-l border-border pl-2.5" role="list" aria-labelledby="<%= heading %>">
+    <%= render partial: "today/item", collection: items, as: :item %>
+  </ul>
+</li>

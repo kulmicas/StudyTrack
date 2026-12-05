@@ -1,0 +1,28 @@
+<% content_for :title, "Review" %>
+<% content_for :topbar do %>
+  <div class="min-w-0">
+    <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Review</p>
+    <p class="truncate font-display text-lg font-bold leading-tight text-foreground">
+      <% if @overview.any? %>
+        <%= review_range_label(@overview.chart_days.first.date, @overview.today) %>
+      <% else %>
+        How you’re doing overall
+      <% end %>
+    </p>
+  </div>
+<% end %>
+
+<div class="flex flex-col gap-5 md:gap-6">
+  <%= render "progress/hero", overview: @overview %>
+
+  <div class="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+    <%= render "progress/streaks", overview: @overview %>
+    <%= render "progress/balance", overview: @overview %>
+  </div>
+
+  <% commitments = @overview.commitments %>
+  <div class="grid gap-5 md:gap-6 <%= "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" if commitments.any? %>">
+    <%= render "progress/grades", overview: @overview %>
+    <%= render "progress/commitments", overview: @overview, commitments: commitments if commitments.any? %>
+  </div>
+</div>
