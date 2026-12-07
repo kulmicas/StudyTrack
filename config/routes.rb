@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   resources :ai_models, only: :create
   resource :agent_chat, only: %i[show create] do
     post "changes/:id/undo", action: :undo, as: :undo
+    post "replies/:id/undo", action: :undo_turn, as: :undo_turn
     post "confirmations/:id", action: :confirmation, as: :confirmation
     post "check_in", action: :check_in, as: :check_in
     post "replan", action: :replan, as: :replan

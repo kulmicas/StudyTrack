@@ -20,6 +20,10 @@ module AgentChatsHelper
     when "drop_commitment"
       title = confirmation.before.dig("commitment", "title")
       [ "Drop #{title}?", "This removes the commitment from upcoming work.", "Drop commitment" ]
+    when "delete_commitment"
+      commitment = confirmation.before["commitment"] || {}
+      due = commitment["due_on"] && agent_change_date(commitment["due_on"])
+      [ "Delete #{commitment["title"]}?", "Removes this deadline#{" (due #{due})" if due} completely, for duplicates or mistakes.", "Delete commitment" ]
     when "clear_plan"
       date = confirmation.arguments.fetch("study_date")
       entries = confirmation.arguments.fetch("entries")
@@ -31,6 +35,18 @@ module AgentChatsHelper
       end
       [ "Update the plan for #{date}?", changes.join(", "), "Update plan" ]
     end
+  end
+
+  LONG_MESSAGE_LINES = 10
+  LONG_MESSAGE_CHARS = 700
+
+  # The opening of a long owner message, or nil when the message is short enough to show whole.
+  def chat_message_preview(message)
+    lines = message.to_s.lines
+    return if lines.size <= LONG_MESSAGE_LINES && message.length <= LONG_MESSAGE_CHARS
+
+    preview = lines.first(6).join.rstrip.truncate(400, separator: " ", omission: "…")
+    preview.end_with?("…") ? preview : "#{preview}…"
   end
 
   # "Mon 30 Nov" for a stored ISO study date.

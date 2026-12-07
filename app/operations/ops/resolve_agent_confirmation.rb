@@ -27,6 +27,8 @@ module Ops
           when "drop_commitment"
             SetCommitmentOutcome.call(actor: turn.actor, commitment_id: arguments.fetch("commitment_id"),
               outcome: "dropped", confirmed: true)
+          when "delete_commitment"
+            DeleteCommitment.call(actor: turn.actor, commitment_id: arguments.fetch("commitment_id"), confirmed: true)
           when "clear_plan"
             today = StudyDay.new(owner).date_at
             date = Date.iso8601(arguments.fetch("study_date"))

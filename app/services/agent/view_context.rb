@@ -2,6 +2,7 @@ module Agent
   class ViewContext
     SESSION_NOTE_LIMIT = 8
     SESSION_NOTE_LENGTH = 200
+    ONBOARDING_COMMITMENTS = 150
 
     attr_reader :today
 
@@ -163,6 +164,11 @@ module Agent
         allocations: Allocation.where(study_date: today, course_id: course_ids).order(:course_id)
           .map { |row| allocation_details(row) },
         standing_preferences: standing_preferences,
+        # Every deadline on record, resolved ones too, so a re-sent course updates instead of duplicating.
+        commitments_on_record: Commitment.where(course_id: course_ids).order(:course_id, :due_on, :due_time, :id)
+          .limit(ONBOARDING_COMMITMENTS).map { |commitment|
+            commitment.slice(:id, :course_id, :due_on, :due_time, :kind, :outcome).merge(title: commitment.title.truncate(120))
+          },
         **coursework(course_ids, [ today ], item_samples: true)
       }
     end
@@ -201,11 +207,15 @@ module Agent
         planned = Item.open.where(list_id: List.active.where(course_id: course_ids), planned_on: dates)
           .reorder(:planned_on, :id).limit(12)
         commitments = Commitment.where(course_id: course_ids).upcoming.by_cutoff(@study_day).first(10)
+        resolved_today = Commitment.where(course_id: course_ids, resolved_at: @study_day.interval(today))
+          .order(resolved_at: :desc).limit(10)
 
         {
           lists: lists.map { |list| list_details(list, items_by_list.fetch(list.id, []), item_samples:) },
           planned_items: planned.map { |item| item_details(item) },
-          commitments: commitments.map { |commitment| commitment_details(commitment) }
+          commitments: commitments.map { |commitment| commitment_details(commitment) },
+          # Today's "Coming up" card also lists these, so the owner may ask about them.
+          resolved_today: resolved_today.map { |commitment| commitment_details(commitment).merge(outcome: commitment.outcome) }
         }
       end
 
@@ -214,7 +224,8 @@ module Agent
         summary = list.slice(:id, :course_id, :display, :target_on).merge(
           name: list.name.truncate(100), done: facts.done_count, remaining: facts.remaining_count,
           needed_per_day: facts.needed_per_day&.round(2),
-          next_due: facts.next_due && item_details(facts.next_due), slipped: facts.slipped.size
+          next_due: facts.next_due && item_details(facts.next_due), slipped: facts.slipped.size,
+          past_due: items.count { |item| !item.done? && item.due_on && item.due_on < today }
         )
         summary[:items] = items.reject(&:done?).first(8).map { |item| item_details(item) } if item_samples
         summary

@@ -250,6 +250,36 @@ await inViewports([], async (page, run, viewport) => {
     await page.getByRole("heading", { name: "You’re set for today" }).waitFor()
     await page.getByRole("button", { name: "Undo plan for today" }).waitFor()
     await run("onboarding-ready")
+
+    // A long paste collapses behind Show all and expands in place.
+    const longMessage = page.locator("[data-chat-long-message]")
+    if (await longMessage.locator("summary", { hasText: "Show all" }).count() !== 1) {
+      failures++
+      console.log("FAIL a long onboarding paste is not collapsed")
+    }
+    await longMessage.locator("summary").click()
+    await longMessage.getByText("Problem set 12, due Friday of week 12").waitFor()
+    await longMessage.locator("summary").click()
+
+    // A reply with several changes can be undone at once.
+    await page.getByText("3 changes saved").click()
+    if (!(await page.getByRole("button", { name: "Undo all 3" }).isVisible())) {
+      failures++
+      console.log("FAIL a reply with several changes has no Undo all")
+    }
+
+    // Over the limit the composer says so and doesn't send, instead of cutting the paste.
+    const composer = page.getByRole("textbox", { name: "Message StudyTrack" })
+    const turnsBefore = await page.locator("[data-chat-turn]").count()
+    await composer.fill("Course notes. ".repeat(1200))
+    await page.getByText(/characters over the 16,000 limit/).waitFor()
+    await run("onboarding-over-limit")
+    await composer.press("Enter")
+    if (await page.locator("[data-chat-turn]").count() !== turnsBefore || !(await composer.inputValue()).startsWith("Course notes.")) {
+      failures++
+      console.log("FAIL an over-limit message was sent or cut")
+    }
+    await composer.fill("")
     seedState("clear_check_in")
     await page.goto(`${BASE}/`)
   }

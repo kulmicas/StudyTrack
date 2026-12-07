@@ -20,8 +20,12 @@ class TodayController < ApplicationController
       .where(lists: { archived_at: nil }).includes(:commitment, list: :course).order(:id)
 
     commitments = Commitment.where(course: Course.active).includes(:course)
-    resolved = commitments.where(resolved_at: @study_day.interval(@date)).order(resolved_at: :desc).limit(5)
-    @commitments = resolved.to_a + commitments.upcoming.by_cutoff(@study_day).first(5)
+    today = @study_day.interval(@date)
+    # Resolved today acknowledges what the owner just ticked off. Past deadlines entered today with
+    # their outcome (an import or migration) are history, not news, so they stay off the card.
+    resolved = commitments.where(resolved_at: today).order(resolved_at: :desc).to_a
+      .reject { |commitment| today.cover?(commitment.created_at) && commitment.cutoff(@study_day) <= commitment.created_at }
+    @commitments = resolved.first(5) + commitments.upcoming.by_cutoff(@study_day).first(5)
     load_check_in
     @courses = Course.active.order(:name)
     course_ids = @courses.map(&:id)

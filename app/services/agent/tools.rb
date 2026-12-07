@@ -49,6 +49,8 @@ module Agent
         { commitment_id: INTEGER, item_id: INTEGER, submission_id: INTEGER }, %w[commitment_id] ],
       set_commitment_outcome: [ "Record a commitment outcome. Dropping a commitment needs owner confirmation.",
         { commitment_id: INTEGER, outcome: { type: "string", enum: Commitment::OUTCOMES } }, %w[commitment_id outcome] ],
+      request_commitment_delete: [ "Request owner confirmation to delete a commitment that should not exist: a duplicate or a mistake. Real work the owner stops tracking is dropped instead.",
+        { commitment_id: INTEGER }, %w[commitment_id] ],
       upsert_preference: [ "Save or update a durable standing study preference stated by the owner (for example off-days, course priority, or pacing limits). Pass preference_id to edit an existing one.",
         { preference_id: INTEGER, label: STRING }, %w[label] ],
       remove_preference: [ "Remove an existing standing study preference by ID when the owner says it no longer applies.",
@@ -177,6 +179,10 @@ module Agent
 
       commitment = Ops::SetCommitmentOutcome.call(actor: @turn.actor, commitment_id: id, outcome:)
       commitment.slice(:id, :title, :outcome)
+    end
+
+    def request_commitment_delete(commitment_id:)
+      request_confirmation("delete_commitment", commitment_id: record_id(commitment_id))
     end
 
     def save_check_in(summary_md:)

@@ -9,7 +9,7 @@ class AgentConfirmation < ApplicationRecord
       revision = course.delete("event_id")
       course.delete("brief_md") if course["brief_md"].nil?
       { "course" => course, "event_id" => revision }
-    when "drop_commitment"
+    when "drop_commitment", "delete_commitment"
       { "commitment" => record_state(Commitment.find(arguments.fetch("commitment_id"))) }
     when "clear_plan"
       allocations = Allocation.where(study_date: arguments.fetch("study_date")).order(:id)

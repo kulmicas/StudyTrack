@@ -10,7 +10,7 @@
 // Run it through script/ui_screens, which boots the app on a throwaway seeded database:
 //   script/ui_screens                     # every state
 //   script/ui_screens checkin-reply today  # states whose name contains one of the words
-// States: today, today-empty, today-grouped, onboarding-empty, onboarding-ready, checkin-form,
+// States: today, today-empty, today-grouped, onboarding-empty, onboarding-ready, onboarding-over-limit, checkin-form,
 // checkin-form-graded, checkin-pending, checkin-reply, checkin-assistant-off, checkin-adjust, chat,
 // replan-dialog-off, replan-dialog, replan-result, plan-edit, plan-edit-error, session-edit,
 // session-edit-error, courses, course-show, course-intake, course-intake-off, review, settings,
@@ -78,6 +78,11 @@ const STATES = [
   ["onboarding-ready", "onboarding_ready", async page => {
     await page.goto(`${BASE}/onboarding`)
     await page.getByRole("heading", { name: "You’re set for today" }).waitFor()
+  }],
+  ["onboarding-over-limit", "onboarding_ready", async page => {
+    await page.goto(`${BASE}/onboarding`)
+    await page.getByRole("textbox", { name: "Message StudyTrack" }).fill("Course notes. ".repeat(1200))
+    await page.getByText(/characters over the 16,000 limit/).waitFor()
   }],
   ["review", "clear_check_in", page => page.goto(`${BASE}/progress`)],
   ["settings", "clear_check_in", page => page.goto(`${BASE}/settings`)],

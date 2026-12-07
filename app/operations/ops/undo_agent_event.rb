@@ -5,18 +5,21 @@ module Ops
     def call(event_id:)
       require_owner!
       transaction do
-        event = Event.by_agent.or(Event.course_intakes.where(actor: "owner")).find(event_id)
-        return reverse_plan(event) if event.entity_type == "DayPlan"
-        return reverse_intake(event) if event.entity_type == "Course" && event.op == "apply_course_intake"
-        raise Rejected, "Undo this edit from its grouped change." if event.operation_id
-
-        reverse_record(event)
+        reverse(Event.by_agent.or(Event.course_intakes.where(actor: "owner")).find(event_id))
       end
     rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique,
            ActiveRecord::DeleteRestrictionError, ActiveRecord::InvalidForeignKey
       raise Rejected, "Other study records depend on this change.", cause: nil
     end
     private
+      def reverse(event)
+        return reverse_plan(event) if event.entity_type == "DayPlan"
+        return reverse_intake(event) if event.entity_type == "Course" && event.op == "apply_course_intake"
+        raise Rejected, "Undo this edit from its grouped change." if event.operation_id
+
+        reverse_record(event)
+      end
+
       def reverse_plan(event)
         plan = DayPlan.find(event.entity_id)
         ensure_current!(event, plan)
@@ -46,7 +49,7 @@ module Ops
       def ensure_current!(event, record)
         raise Rejected, "This change was already undone." if event.reversal
 
-        if Event.where(entity_type: event.entity_type, entity_id: event.entity_id).where(id: (event.id + 1)..).exists?
+        if later_changes(event).exists?
           raise Rejected, "This record has changed since the assistant edited it."
         end
 
@@ -55,6 +58,10 @@ module Ops
         unless record.nil? && expected.nil? || current && current == expected
           raise Rejected, "This record has changed since the assistant edited it."
         end
+      end
+
+      def later_changes(event)
+        Event.where(entity_type: event.entity_type, entity_id: event.entity_id).where(id: (event.id + 1)..)
       end
 
       def reverse_record(event)
@@ -93,7 +100,7 @@ module Ops
         implicit_event = Event.by_agent.where(op: "upsert_course", actor: course_event.actor,
           agent_turn_id: course_event.agent_turn_id, entity_type: "List", entity_id: list.id, before: nil)
           .where(id: (course_event.id + 1)..).first
-        call(event_id: implicit_event.id) if implicit_event
+        reverse_record(implicit_event) if implicit_event && !implicit_event.reversal
       end
   end
 end

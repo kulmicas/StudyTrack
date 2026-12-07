@@ -135,8 +135,12 @@ def seed_onboarding_ready
     c.title = "Course setup"
   end
   courses = Course.active.order(:id).first(2)
+  # A long paste, like a copied course page, collapses in the thread.
+  paste = [ "Linear Algebra: weekly problem sets Fridays at 16:00, midterm in 10 days. Organic Chemistry: lab report due Wednesday.",
+    "", "Linear Algebra deadlines:", *(1..12).map { |n| "- Problem set #{n}, due Friday of week #{n} at 16:00" },
+    "", "Organic Chemistry:", "- Lab report 3, due Wednesday 23:59", "- Lab safety quiz before the first session" ].join("\n")
   turn_1 = conversation.agent_turns.create!(status: :completed,
-    message: "Linear Algebra: weekly problem sets Fridays at 16:00, midterm in 10 days. Organic Chemistry: lab report due Wednesday.",
+    message: paste,
     reply: "Set up Linear Algebra and Organic Chemistry with their upcoming deadlines and problem sets.\n\n" \
       "Two quick optional questions:\n- Does either course have an attendance or exercise eligibility gate?\n- Which one matters more when time is tight?\n\n" \
       "Paste another course anytime, or ask me to build today’s plan.",
@@ -147,6 +151,12 @@ def seed_onboarding_ready
     reply: "Here’s your first plan for today: Linear Algebra gets the larger block before Friday’s set, plus a focused block on Organic Chemistry. Head to Today to start the timer.",
     view_context: { view: "courses", mode: "onboarding", onboarding_date: today.iso8601 },
     provider: "openrouter", model: "deepseek/deepseek-v4-flash")
+  Current.set(agent_turn: turn_1) do
+    linear, organic = courses
+    [ [ linear, "Problem set 10", 8 ], [ linear, "Problem set 11", 15 ], [ organic, "Lab safety quiz", 2 ] ].each do |course, title, days|
+      Ops::UpsertCommitment.call(actor: turn_1.actor, course_id: course.id, title:, due_on: today + days, kind: "submission")
+    end
+  end
   plan = DayPlan.for_date(today)
   Current.set(agent_turn: turn_2) do
     entries = courses.zip([ 75, 45 ]).map { |course, minutes| { course_id: course.id, minutes: } }
@@ -158,8 +168,10 @@ end
 
 def clear_onboarding
   turns = AgentTurn.all.select(&:onboarding?).map(&:id)
-  Event.by_agent.where(agent_turn_id: turns, entity_type: "DayPlan").each do |event|
-    Ops::UndoAgentEvent.call(actor: "owner", event_id: event.id) unless event.reversal
+  turns.reverse_each do |turn_id|
+    Ops::UndoAgentTurn.call(actor: "owner", turn_id:)
+  rescue Ops::Command::Rejected
+    # Already undone in the browser.
   end
   events = Event.where(agent_turn_id: turns).ids
   Event.where(reverts_event_id: events).delete_all

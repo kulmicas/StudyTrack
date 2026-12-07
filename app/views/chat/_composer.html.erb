@@ -13,16 +13,20 @@
   <% end %>
   <%= form.label :message, "Message StudyTrack", for: input_id, class: "sr-only" %>
   <div class="flex items-end gap-2 rounded-xl border border-input bg-card p-2 pl-4 shadow-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
-    <%= form.text_area :message, id: input_id, value: local_assigns[:message], rows:, required: true, maxlength: AgentTurn::MAX_MESSAGE_LENGTH, placeholder:,
-          data: { action: "keydown->chat#submitOnEnter", chat_target: "input" },
-          class: "min-h-11 flex-1 scroll-my-24 #{rows > 2 ? "resize-y" : "resize-none"} bg-transparent py-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground" %>
+    <%# No maxlength: the browser would cut a long paste silently. The chat controller counts instead
+        and blocks sending until the message fits. %>
+    <%= form.text_area :message, id: input_id, value: local_assigns[:message], rows:, required: true, placeholder:,
+          aria: { describedby: "#{input_id}-length" },
+          data: { action: "keydown->chat#submitOnEnter input->chat#measure", chat_target: "input", max_length: AgentTurn::MAX_MESSAGE_LENGTH },
+          class: "max-h-[50vh] min-h-11 flex-1 scroll-my-24 #{rows > 2 ? "resize-y" : "resize-none"} bg-transparent py-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground" %>
     <button type="submit" aria-label="Send message"
             class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-fast hover:bg-primary/90 sm:size-10">
       <%= icon "arrow-up", class: "size-4" %>
     </button>
   </div>
   <div class="flex flex-wrap items-center justify-between gap-2 pl-1">
-    <p class="text-[11px] text-muted-foreground max-sm:hidden">Enter sends, Shift + Enter adds a line.</p>
+    <p class="text-[11px] text-muted-foreground max-sm:hidden" data-chat-hint>Enter sends, Shift + Enter adds a line.</p>
+    <p id="<%= input_id %>-length" class="text-[11px] font-semibold tabular-nums text-muted-foreground empty:hidden" data-chat-target="counter" aria-live="polite"></p>
     <% if file_upload %>
       <div class="flex flex-wrap items-center gap-2">
         <label class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-semibold text-foreground transition-colors duration-fast hover:bg-muted focus-within:outline-2 focus-within:outline-ring max-sm:min-h-11">

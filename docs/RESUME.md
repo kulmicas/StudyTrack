@@ -56,9 +56,11 @@ Tool descriptions now explain `replan_day`'s patch semantics and the commitment 
 3. **Connect the owner's Muse** to the development instance with read + context:write, check the setup prompt and a week of context, then decide on write scopes. Decide how to keep agents on the tailnet away from the unauthenticated web UI (see the agent API notes in DECISIONS).
 4. **Evaluate planning quality** with `SCENARIO=checkin script/agent_eval/run`. The expanded harness checks stated totals, corrections, competing deadlines, Sunday preferences and late check-ins. Review per-model failures and latency before recommending a model.
 5. **Dogfood a real week** when Mico chooses to try the Rails app. Log agent misses and gaps in the daily loop.
-6. **Decide** whether to separate retrospective context from check-in planning, and whether multiple plan corrections in a single turn should undo together.
+6. **Decide** whether to separate retrospective context from check-in planning. (Undo all now reverts every change from one reply.)
 
 ## Known rough edges
+
+- **First real onboarding (2026-12-07, GLM 5.3, migrated from the old tracker):** data matched the old app except 5 TEK deadlines duplicated after a paste was cut at 16,000 characters; those were deleted. Fixed on the branch: honest composer limit, collapsed long messages, live change count, Undo all, duplicate-deadline guard, `request_commitment_delete`, onboarding context with every commitment, migrated outcomes kept off Today's card, and a completion prompt that resolves bulk requests to records instead of refusing. Still to watch: the agent turned old per-item pace targets into `due_on`, so ~47 ECON sections now show past dates; `mark_items` takes at most 50 labels per call.
 
 - Two `replan_day` calls in one turn create two events, so Undo reverts only the last one.
 - The manual plan editor works but is plain: one big input per course.

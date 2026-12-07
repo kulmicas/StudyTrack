@@ -183,6 +183,8 @@ module Agent
           chat.run_tools
           owner = @turn.user
           if events.where(id: (previous + 1)..).exists?
+            # Show the changes so far under the reply while the next round runs.
+            Thread.handle_interrupt(Deadline => :never) { ChatHistory.broadcast_turn(@turn) }
             Turbo::StreamsChannel.broadcast_refresh_to(owner, :today)
             Turbo::StreamsChannel.broadcast_refresh_to(owner, :onboarding)
           end

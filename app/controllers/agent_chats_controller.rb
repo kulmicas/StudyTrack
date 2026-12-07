@@ -119,6 +119,16 @@ class AgentChatsController < ApplicationController
     redirect_back_to_chat(alert: error.message)
   end
 
+  def undo_turn
+    turn = AgentTurn.joins(:agent_conversation).where(agent_conversations: { user_id: Current.user.id }).find(params[:id])
+    count = helpers.agent_visible_changes(turn).count { |event| event.reversal.nil? }
+    Ops::UndoAgentTurn.call(actor: "owner", turn_id: turn.id)
+    broadcast_agent_mutation
+    redirect_back_to_chat(notice: "Undid #{helpers.pluralize(count, "change")}.")
+  rescue Ops::Command::Rejected => error
+    redirect_back_to_chat(alert: error.message)
+  end
+
   def confirmation
     decision = params.expect(:decision)
     raise ActionController::BadRequest unless decision.in?(%w[confirm cancel approve dismiss])
@@ -183,8 +193,8 @@ class AgentChatsController < ApplicationController
 
     # Undo and confirmation buttons live in shared chat partials (also rendered by broadcasts), so
     # they return to whichever chat page sent them.
-    def redirect_back_to_chat(alert: nil)
-      redirect_back_or_to agent_chat_path(@location), alert:, status: :see_other
+    def redirect_back_to_chat(alert: nil, notice: nil)
+      redirect_back_or_to agent_chat_path(@location), alert:, notice:, status: :see_other
     end
 
     def render_check_in_page(date, error:, answers: nil, message: nil)

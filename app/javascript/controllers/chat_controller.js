@@ -20,6 +20,10 @@ export default class extends Controller {
     }
   }
 
+  inputTargetConnected(input) {
+    requestAnimationFrame(() => this.measure({ target: input }))
+  }
+
   disconnect() {
     window.clearInterval(this.interval)
     this.subscriptionObserver?.disconnect()
@@ -86,8 +90,37 @@ export default class extends Controller {
   sent(event) {
     if (event.detail.success && this.hasInputTarget) {
       this.inputTarget.value = ""
+      this.measure({ target: this.inputTarget })
       if (this.hasFileStatusTarget) this.fileStatusTarget.textContent = ""
     }
+  }
+
+  // Grow the box with its content (up to its max height) and say how long a long message is.
+  // Over the limit, sending is blocked with a message instead of the browser silently cutting it.
+  measure(event) {
+    const input = event?.target
+    if (!input || !this.inputTargets.includes(input)) return
+
+    input.style.height = "auto"
+    input.style.height = `${input.scrollHeight + 2}px`
+
+    const max = Number(input.dataset.maxLength) || 16000
+    const length = Array.from(input.value.trim()).length
+    const over = length - max
+    const message = over > 0
+      ? `${over.toLocaleString()} characters over the ${max.toLocaleString()} limit. Send it in two parts, for example one course at a time.`
+      : ""
+    input.setCustomValidity(message)
+    input.toggleAttribute("aria-invalid", over > 0)
+
+    const counter = document.getElementById(input.getAttribute("aria-describedby"))
+    if (!counter) return
+    const long = length >= max * 0.75
+    counter.textContent = over > 0 ? message : long ? `${length.toLocaleString()} / ${max.toLocaleString()} characters` : ""
+    counter.classList.toggle("text-destructive-ink", over > 0)
+    counter.classList.toggle("text-muted-foreground", over <= 0)
+    const hint = input.form?.querySelector("[data-chat-hint]")
+    if (hint) hint.hidden = long
   }
 
   async loadFile(event) {
@@ -124,15 +157,13 @@ export default class extends Controller {
         this.reportFileStatus(`${file.name} is empty.`)
         return
       }
-      const max = Number(this.inputTarget.maxLength) || 16000
       const current = this.inputTarget.value.trim()
-      const combined = current ? `${current}\n\n${text}` : text
-      const trimmed = truncated || combined.length > max
-      this.inputTarget.value = combined.length > max ? combined.slice(0, max) : combined
+      this.inputTarget.value = current ? `${current}\n\n${text}` : text
       const pageNote = pages ? ` (${pages} ${pages === 1 ? "page" : "pages"})` : ""
-      this.reportFileStatus(trimmed
-        ? `Added ${file.name}${pageNote} (trimmed to ${max.toLocaleString()} characters).`
+      this.reportFileStatus(truncated
+        ? `Added the first part of ${file.name}${pageNote}; the file is longer than StudyTrack reads.`
         : `Added ${file.name}${pageNote}.`)
+      this.measure({ target: this.inputTarget })
       this.inputTarget.focus()
     } catch {
       this.reportFileStatus(`Could not read ${file.name}.`)

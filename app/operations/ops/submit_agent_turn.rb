@@ -2,7 +2,7 @@ module Ops
   class SubmitAgentTurn < Command
     def call(owner:, message:, view_context:, conversation: nil, kind: nil, title: nil, context_key: nil, new_conversation: false)
       require_owner!
-      clean_message = message.to_s.strip
+      clean_message = message.to_s.gsub("\r\n", "\n").strip
       context = view_context.stringify_keys
       transaction do
         owner.reload

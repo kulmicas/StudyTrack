@@ -32,7 +32,23 @@
     <div class="flex justify-end">
       <div class="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground sm:max-w-[75%]">
         <p class="sr-only">You:</p>
-        <p class="whitespace-pre-line break-words"><%= turn.message %></p>
+        <% preview = chat_message_preview(turn.message) %>
+        <% if preview %>
+          <%# A long paste stays one tap away instead of filling several screens. %>
+          <details class="group" data-chat-long-message>
+            <summary class="cursor-pointer list-none rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-foreground [&::-webkit-details-marker]:hidden">
+              <span class="block whitespace-pre-line break-words group-open:hidden"><%= preview %></span>
+              <span class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 group-open:mt-0">
+                <span class="group-open:hidden">Show all · <%= number_with_delimiter(turn.message.length) %> characters</span>
+                <span class="hidden group-open:inline">Show less</span>
+                <%= icon "chevron-down", class: "size-3.5 transition-transform duration-fast group-open:rotate-180" %>
+              </span>
+            </summary>
+            <p class="mt-1.5 whitespace-pre-line break-words"><%= turn.message %></p>
+          </details>
+        <% else %>
+          <p class="whitespace-pre-line break-words"><%= turn.message %></p>
+        <% end %>
       </div>
     </div>
   <% end %>
@@ -58,6 +74,7 @@
             <% elsif check_in_turn %>Reviewing your day and planning tomorrow…
             <% elsif onboarding_turn %>Organizing your courses…
             <% else %>Thinking…<% end %>
+            <% if events.any? %><span class="tabular-nums">· <%= pluralize(events.size, "change") %> saved so far</span><% end %>
           </p>
         <% elsif turn.failed? || turn.expired? %>
           <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-emphasis-border bg-emphasis-soft px-3 py-2" role="alert">
@@ -135,6 +152,14 @@
           <ul class="divide-y divide-border border-t border-border px-1.5 py-1" role="list" aria-label="Changes">
             <% rest.each do |event| %><%= render "chat/change", event:, compact: true %><% end %>
           </ul>
+          <% if active_count > 1 && !active %>
+            <div class="flex justify-end border-t border-border px-3.5 py-2.5">
+              <%= button_to undo_turn_agent_chat_path(turn), form: { data: { turbo_confirm: "Undo all #{active_count} changes from this reply?" } },
+                    class: "inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" do %>
+                <%= icon "undo-2", class: "size-3.5" %>Undo all <%= active_count %>
+              <% end %>
+            </div>
+          <% end %>
         </details>
       <% end %>
     </div>
