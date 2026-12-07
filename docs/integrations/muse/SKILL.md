@@ -7,7 +7,7 @@ description: Help the owner study by reading their private StudyTrack over the t
 
 StudyTrack is the owner's self-hosted study planner. It knows what they planned, what they actually studied, their evening check-ins, deadlines and coursework. You read and change it through an HTTP API that can do what the owner does day to day. Everything here works for any personal agent; Muse is the setup the owner was offered in **Settings → Connect your Muse**.
 
-The [OpenAPI contract](../studytrack-client/references/openapi.yaml) has every field, limit and error. The [client skill](../studytrack-client/SKILL.md) covers widgets and the event stream in more depth.
+Your StudyTrack serves this guide at `GET /api/v1/agent/guide.md` and the [OpenAPI contract](../studytrack-client/references/openapi.yaml) at `GET /api/v1/openapi.yaml` (any valid token), always for the version it runs. The contract has every field, limit and error. The [client skill](../studytrack-client/SKILL.md) covers widgets and the event stream in more depth.
 
 ## Connect
 

@@ -2,7 +2,6 @@ module IntegrationsHelper
   MUSE_TOKEN_NAME = "muse"
   MUSE_RECOMMENDED_SCOPES = %w[read context:write].freeze
   MUSE_OPTIONAL_SCOPES = %w[timer plan:write check_in:write commitment:write coursework:write preferences:write].freeze
-  SKILL_URL = "https://github.com/kulmicas/StudyTrack/blob/main/docs/integrations/muse/SKILL.md"
   BASE_URL_PLACEHOLDER = "https://<studytrack-machine>.<your-tailnet>.ts.net"
 
   SCOPE_LABELS = {
@@ -35,7 +34,7 @@ module IntegrationsHelper
 
       - Base URL: #{base_url} (private, reachable only over my tailnet).
       - Token: I'll give you a StudyTrack integration token. Keep it in your secret store as STUDYTRACK_TOKEN and send it only in the header `Authorization: Bearer $STUDYTRACK_TOKEN`. Never put the token in prompts, chat messages, URLs, logs, notes or files.
-      - Guide: #{SKILL_URL} (follow it for refresh cadence, writes and errors).
+      - Guide: GET #{base_url}/api/v1/agent/guide.md with the same header. Read it before you act and follow it for refresh cadence, writes and errors. It always matches the StudyTrack version I'm running, so read it again if the API surprises you.
 
       1. Verify: GET #{base_url}/api/v1/agent/context.md should return a Markdown brief. 401 means the token is wrong or revoked; 403 means it lacks the read scope. Tell me which, without showing the token.
       2. Refresh before giving advice and after each study-day rollover (rollover_at). Use GET /api/v1/agent/context for JSON with IDs, and keep its event_id. Optionally watch GET /api/v1/events with Last-Event-ID set to that event_id and refresh when something changes.

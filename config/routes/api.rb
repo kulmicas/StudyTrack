@@ -3,6 +3,8 @@ namespace :api, defaults: { format: :json } do
     get :state, to: "state#show"
     get "agent/context", to: "agent_contexts#show", format: false
     get "agent/context.md", to: "agent_contexts#markdown", format: false
+    get "agent/guide.md", to: "guides#agent", format: false
+    get "openapi.yaml", to: "guides#openapi", format: false
     post "timer/start", to: "timers#start"
     post "timer/stop", to: "timers#stop"
     get :events, to: "events#show", format: false

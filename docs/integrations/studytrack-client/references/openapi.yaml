@@ -85,6 +85,35 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/agent/guide.md:
+    get:
+      operationId: getAgentGuide
+      summary: Read the agent guide for this StudyTrack version
+      description: How a personal agent should read context, act for the owner, write safely and handle errors. Served by the instance, so it always matches the running version.
+      x-required-scope: any
+      responses:
+        '200':
+          description: The guide as Markdown.
+          content:
+            text/markdown:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/openapi.yaml:
+    get:
+      operationId: getOpenApi
+      summary: Read this OpenAPI contract for the running version
+      x-required-scope: any
+      responses:
+        '200':
+          description: This document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /api/v1/timer/start:
     post:
       operationId: startTimer
@@ -1232,7 +1261,7 @@ components:
     integrationToken:
       type: http
       scheme: bearer
-      description: Create a scoped StudyTrack integration token in Settings. Send it in the Authorization header. Each operation lists its required scope in x-required-scope.
+      description: Create a scoped StudyTrack integration token in Settings. Send it in the Authorization header. Each operation lists its required scope in x-required-scope; any means every valid token.
   responses:
     BadRequest:
       description: Malformed JSON, an invalid field, query parameter or Last-Event-ID, or a missing Idempotency-Key or expected_event_id.

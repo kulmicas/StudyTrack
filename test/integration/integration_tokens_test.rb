@@ -98,6 +98,8 @@ class IntegrationTokensTest < ActionDispatch::IntegrationTest
     prompt = css_select("#settings-muse textarea").sole.text
     assert_includes prompt, "Base URL: http://studytrack.example-tailnet.ts.net"
     assert_includes prompt, "/api/v1/agent/context.md"
+    assert_includes prompt, "GET http://studytrack.example-tailnet.ts.net/api/v1/agent/guide.md"
+    assert_not_includes prompt, "github.com"
     assert_includes prompt, "Never put the token in prompts"
     assert_not_includes prompt, raw
 

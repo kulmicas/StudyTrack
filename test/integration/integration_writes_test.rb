@@ -209,6 +209,24 @@ class IntegrationWritesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "the instance serves its own agent guide and OpenAPI contract to any valid token" do
+    get "/api/v1/agent/guide.md"
+    assert_response :unauthorized
+
+    timer_only = token_headers("stopwatch", [ "timer" ])
+    get "/api/v1/agent/guide.md", headers: timer_only
+    assert_response :ok
+    assert_equal "text/markdown", response.media_type
+    assert_includes response.body, "# StudyTrack for your Muse"
+    assert_includes response.body, "](/api/v1/openapi.yaml)"
+    assert_not_includes response.body, "](../studytrack-client/references/openapi.yaml)"
+
+    get "/api/v1/openapi.yaml", headers: timer_only
+    assert_response :ok
+    assert_equal "application/yaml", response.media_type
+    assert_equal openapi, YAML.safe_load(response.body, aliases: true)
+  end
+
   private
     def write(method, path, body, headers: @muse)
       @key_sequence = (@key_sequence || 0) + 1
