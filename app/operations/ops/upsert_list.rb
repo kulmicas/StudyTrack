@@ -13,7 +13,7 @@ module Ops
       transaction do
         course = Course.find(course_id)
         list = list_id ? course.lists.find(list_id) : course.lists.new
-        entries = normalize_entries(items) unless items.nil?
+        entries = normalize_entries(items, keep_positions: merge_items) unless items.nil?
 
         assign_attributes(list, course, name, attributes)
         save(list)
@@ -30,7 +30,9 @@ module Ops
         list.assign_attributes(values)
       end
 
-      def normalize_entries(items)
+      # Positions follow the order sent. When merging into a list, existing items keep their place and
+      # new ones go to the end unless a position is given.
+      def normalize_entries(items, keep_positions: false)
         entries = Array(items).map do |entry|
           entry.is_a?(Hash) ? entry.to_h.symbolize_keys : { label: entry.to_s }
         end
@@ -41,7 +43,8 @@ module Ops
         raise Rejected, "Duplicate item labels: #{duplicates.join(', ')}" if duplicates.any?
 
         entries.each_with_index.map do |entry, index|
-          entry.merge(label: labels[index], position: entry[:position] || index)
+          entry = entry.merge(label: labels[index])
+          keep_positions ? entry : entry.merge(position: entry[:position] || index)
         end
       end
 
@@ -53,7 +56,8 @@ module Ops
           end
 
           item = list.items.find_or_initialize_by(label: entry.fetch(:label))
-          if @actor == "owner" && item.new_record?
+          attributes[:position] ||= (list.items.maximum(:position) || -1) + 1 if item.new_record?
+          if owner_or_client? && item.new_record?
             attributes = { source: "owner", source_ref: entry.fetch(:label) }.merge(attributes)
           end
           item.assign_attributes(attributes.merge(archived_at: nil))

@@ -1,9 +1,9 @@
 module Ops
   # Takes a list out of use: the list and its open items are archived. Done items keep their
-  # completion history for Review. Owner only.
+  # completion history for Review. The owner or an integration.
   class ArchiveList < Command
     def call(list_id:)
-      require_owner!
+      require_owner_or_client!
       transaction do
         list = List.active.find(list_id)
         now = Time.current

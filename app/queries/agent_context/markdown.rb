@@ -131,6 +131,11 @@ class AgentContext
         end
         lines << "(#{data["dated_total"] - data["dated"].size} more dated item(s) not shown)" if data["dated_total"] > data["dated"].size
         lines << "- none" if lines.size == 1
+        Array(data["lists"]).each_with_index do |list, index|
+          lines << "Lists:" if index.zero?
+          target = list["target_on"] ? ", target #{list["target_on"]}" : ""
+          lines << "- [list #{list["id"]}] course #{list["course_id"]} · #{list["name"]}: #{list["open_items"]} open, #{list["done_items"]} done#{target}"
+        end
         lines.join("\n")
       end
 

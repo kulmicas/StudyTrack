@@ -75,9 +75,13 @@ class IntegrationTokensTest < ActionDispatch::IntegrationTest
     get settings_path
     assert_response :success
     assert_select "#settings-muse h2", "Connect your Muse"
-    assert_select "#settings-muse p", /Works great with your Muse\. Give your Muse private, scoped access/
+    assert_select "#settings-muse p", /Works great with your Muse\. Give your Muse private access over your tailnet, so it can follow your studying/
     assert_select "#settings-muse textarea", /<studytrack-machine>\.<your-tailnet>\.ts\.net/
-    assert_select "#settings-muse", /Keep StudyTrack private to your tailnet/
+    assert_select "#settings-muse", /Everything on your tailnet is trusted.*Keep StudyTrack off the public internet/m
+    assert_select "#settings-muse textarea", %r{use StudyTrack.s web pages as I would, or Ask StudyTrack}
+    IntegrationsHelper::MUSE_OPTIONAL_SCOPES.each do |scope|
+      assert_select "#settings-muse input[type=checkbox][value='#{scope}'][checked]"
+    end
 
     assert_difference "IntegrationToken.count" do
       host! "studytrack.example-tailnet.ts.net"

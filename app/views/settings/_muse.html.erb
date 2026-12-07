@@ -1,9 +1,9 @@
 <%# Muse is the marketed preset over the agent-neutral integration API: a token named "muse" with
-    recommended scopes, a one-time secret, and a setup prompt the owner pastes into their Muse. %>
+    every scope ticked by default, a one-time secret, and a setup prompt the owner pastes into their Muse. %>
 <section class="scroll-mt-20 space-y-3" id="settings-muse" aria-labelledby="settings-muse-title">
   <h2 class="font-display text-2xl font-semibold" id="settings-muse-title">Connect your Muse</h2>
   <%= render RubyUI::Card.new(class: "space-y-4 bg-card p-5 text-sm shadow-card") do %>
-    <p>Works great with your Muse. Give your Muse private, scoped access to your study context over your tailnet.</p>
+    <p>Works great with your Muse. Give your Muse private access over your tailnet, so it can follow your studying and keep StudyTrack up to date for you.</p>
 
     <% if secret.present? %>
       <div class="space-y-2 rounded-lg border border-border bg-background p-3" role="status" data-controller="clipboard">
@@ -47,12 +47,12 @@
               <span><%= scope_label(scope) %> <span class="text-xs text-muted-foreground">· always on</span></span>
             </p>
           <% end %>
-          <p class="pt-2 text-xs text-muted-foreground">Optional. Your Muse should still ask before using these.</p>
+          <p class="pt-2 text-xs text-muted-foreground">Your Muse can also do these through the API. Untick any you’d rather keep to yourself.</p>
           <% IntegrationsHelper::MUSE_OPTIONAL_SCOPES.each do |scope| %>
             <% input_id = "muse_scope_#{scope.tr(':', '_')}" %>
             <label for="<%= input_id %>" class="group flex min-h-8 w-fit cursor-pointer items-center gap-2 max-sm:min-h-11">
               <span class="grid size-11 shrink-0 place-items-center sm:size-6">
-                <%= check_box_tag "integration_token[scopes][]", scope, Array(selected).include?(scope), id: input_id,
+                <%= check_box_tag "integration_token[scopes][]", scope, selected.nil? || Array(selected).include?(scope), id: input_id,
                       class: "peer col-start-1 row-start-1 size-full cursor-pointer appearance-none opacity-0" %>
                 <span class="pointer-events-none col-start-1 row-start-1 size-4 rounded-sm border border-muted-foreground bg-card group-hover:border-primary peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" aria-hidden="true"></span>
                 <%= icon "check", class: "pointer-events-none col-start-1 row-start-1 hidden size-3 text-primary-foreground peer-checked:block" %>
@@ -79,7 +79,7 @@
 
     <div class="flex items-start gap-2 rounded-lg border border-highlight-border bg-highlight/20 px-3.5 py-3">
       <%= icon "circle-alert", class: "mt-0.5 size-4 shrink-0 text-warning-ink" %>
-      <p>Keep StudyTrack private to your tailnet unless you deliberately expose it. The token limits what your Muse can do through the API, but any device that can open these pages, or sign in to the StudyTrack machine, can do everything you can. Don’t give your Muse SSH access to that machine.</p>
+      <p>Everything on your tailnet is trusted. Permissions shape what your Muse does through the API, and it can also use these pages, just as you can. Keep StudyTrack off the public internet: without a login, your tailnet is what keeps it private.</p>
     </div>
   <% end %>
 </section>

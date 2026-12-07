@@ -24,7 +24,7 @@ module Ops
 
       def confirm_drop!(outcome, confirmed:)
         return unless outcome.to_s == "dropped"
-        return if @actor == "owner" || confirmed == true
+        return if owner_or_client? || confirmed == true
 
         raise Rejected, "Dropping a commitment requires owner confirmation."
       end
@@ -69,8 +69,12 @@ module Ops
       end
 
       def require_owner_or_client!
-        raise Rejected, "This action requires the owner or an integration." unless
-          @actor == "owner" || @actor.start_with?("client:")
+        raise Rejected, "This action requires the owner or an integration." unless owner_or_client?
+      end
+
+      # Integrations act for the owner with the scopes the owner granted them.
+      def owner_or_client?
+        @actor == "owner" || @actor.start_with?("client:")
       end
 
       def save(record, reverts_event: nil)

@@ -14,7 +14,7 @@ class AgentContext
   DEFAULT_SECTIONS = (SECTIONS - %w[events]).freeze
   TEXT_LIMIT = 500
   BRIEF_LIMIT = 300
-  LIMITS = { sessions: 20, check_ins: 14, commitments: 20, items: 30, events: 20, deadlines_per_course: 3 }.freeze
+  LIMITS = { sessions: 20, check_ins: 14, commitments: 20, items: 30, events: 20, deadlines_per_course: 3, lists: 60 }.freeze
   UPCOMING_DAYS = 30
   ITEM_HORIZON_DAYS = 14
   STALE_TIMER = 4.hours
@@ -315,13 +315,27 @@ class AgentContext
           { "course_id" => course_id, "course" => courses[course_id]&.name, "open_items" => count }
         end,
         "dated" => dated.limit(LIMITS[:items]).map { |item| item_row(item) },
-        "dated_total" => dated.count
+        "dated_total" => dated.count,
+        "lists" => list_rows
       }
+    end
+
+    # Every active list with its ID, so an agent can add or tick items (GET /api/v1/lists/:id has the items).
+    def list_rows
+      lists = List.active.joins(:course).merge(Course.active).order(:course_id, :position, :id).limit(LIMITS[:lists]).to_a
+      counts = Item.where(list_id: lists.map(&:id), archived_at: nil).group(:list_id, Arel.sql("done_on IS NOT NULL")).count
+      lists.filter_map do |list|
+        open, done = counts.fetch([ list.id, 0 ], 0), counts.fetch([ list.id, 1 ], 0)
+        next if list.name == "Loose" && open.zero? && done.zero?
+
+        { "id" => list.id, "course_id" => list.course_id, "name" => list.name, "done_means" => truncate(list.done_means, BRIEF_LIMIT),
+          "target_on" => list.target_on&.iso8601, "open_items" => open, "done_items" => done }
+      end
     end
 
     def item_row(item)
       { "id" => item.id, "course_id" => item.list.course_id, "course" => item.list.course.name,
-        "list" => item.list.name, "label" => item.label, "title" => item.title,
+        "list_id" => item.list_id, "list" => item.list.name, "label" => item.label, "title" => item.title,
         "due_on" => item.due_on&.iso8601, "planned_on" => item.planned_on&.iso8601,
         "done" => item.done?, "commitment_id" => item.commitment_id }
     end

@@ -1,15 +1,15 @@
 module Api
   module V1
-    # Record what happened to a commitment (met or missed) or tick off a coursework item. Dropping a
-    # commitment and confirming eligibility gates stay with the owner in StudyTrack.
+    # Record what happened to a commitment (met, missed or dropped; eligibility gates included) and
+    # tick off coursework: one item, or several labels in a list at once.
     class OutcomesController < BaseController
       before_action -> { require_scope!("commitment:write") }
 
       def commitment
         cursor = expected_event_id or return
         outcome = request.request_parameters.fetch("outcome", :missing)
-        unless outcome.nil? || outcome.in?(%w[met missed])
-          return render_error("invalid_request", "outcome must be met, missed or null.", status: :bad_request)
+        unless outcome.nil? || outcome.in?(Commitment::OUTCOMES)
+          return render_error("invalid_request", "outcome must be met, missed, dropped or null.", status: :bad_request)
         end
         key = idempotency_key or return
 
@@ -37,23 +37,24 @@ module Api
         end
       end
 
-      private
-        def path_id
-          Integer(request.path_parameters[:id].to_s, 10)
-        rescue ArgumentError
-          raise ActiveRecord::RecordNotFound
+      def list
+        cursor = expected_event_id or return
+        fields = body_fields(labels: :array, done_on: :nullable_date)
+        labels = fields[:labels]
+        unless labels.is_a?(Array) && labels.size.between?(1, 200) && labels.all?(String) && fields.key?(:done_on)
+          return render_error("invalid_request", "Send labels (1–200 item labels) and done_on (an ISO date, or null to reopen).",
+            status: :bad_request)
         end
+        key = idempotency_key or return
 
-        def commitment_data(commitment)
-          { "id" => commitment.id, "course_id" => commitment.course_id, "title" => commitment.title,
-            "kind" => commitment.kind, "outcome" => commitment.outcome,
-            "resolved_at" => commitment.resolved_at&.utc&.iso8601 }
+        idempotent_write(key) do
+          list = List.active.find(path_id)
+          check_expected_event!(cursor, [ "List", list.id ], *list.items.where(label: labels).ids.map { |id| [ "Item", id ] })
+          items = Ops::MarkItems.call(actor: integration_actor, list_id: list.id, labels:, done_on: fields[:done_on],
+            today: study_day.date_at)
+          [ 200, write_response("items", items.map { |item| item_data(item.reload) }) ]
         end
-
-        def item_data(item)
-          { "id" => item.id, "label" => item.label, "done" => item.done?,
-            "done_on" => item.completion_date(study_day)&.iso8601 }
-        end
+      end
     end
   end
 end

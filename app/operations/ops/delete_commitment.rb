@@ -1,10 +1,10 @@
 module Ops
   # Removes a commitment that should never have existed (a duplicate or a mistake). Real work the
-  # owner stops tracking is dropped instead, so its history stays. The assistant can only request
-  # this; the owner confirms it.
+  # owner stops tracking is dropped instead, so its history stays. The owner and integrations can
+  # delete; StudyTrack's assistant can only request it, and the owner confirms.
   class DeleteCommitment < Command
     def call(commitment_id:, confirmed: false)
-      raise Rejected, "Deleting a commitment requires owner confirmation." unless @actor == "owner" || confirmed == true
+      raise Rejected, "Deleting a commitment requires owner confirmation." unless owner_or_client? || confirmed == true
 
       transaction do
         commitment = Commitment.find(commitment_id)

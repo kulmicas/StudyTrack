@@ -1,5 +1,15 @@
 module Ops
   class UpsertCommitment < Command
+    # Raised for a second commitment with the same course, title and date. Carries the existing one.
+    class Duplicate < Rejected
+      attr_reader :existing
+
+      def initialize(message, existing)
+        @existing = existing
+        super(message)
+      end
+    end
+
     COMMITMENT_ATTRIBUTES = %i[ due_time due_timezone outcome note kind ].freeze
 
     def call(course_id:, title:, due_on:, commitment_id: nil, confirmed: false, **attributes)
@@ -24,8 +34,8 @@ module Ops
         existing = course.commitments.where(due_on:).find { |commitment| same_title?(commitment.title, title) }
         return unless existing
 
-        raise Rejected, "#{course.name} already has “#{existing.title}” due #{existing.due_on.iso8601} " \
-          "(commitment_id #{existing.id}). Update that commitment by ID instead of creating a duplicate."
+        raise Duplicate.new("#{course.name} already has “#{existing.title}” due #{existing.due_on.iso8601} " \
+          "(commitment_id #{existing.id}). Update that commitment by ID instead of creating a duplicate.", existing)
       end
 
       def same_title?(left, right)

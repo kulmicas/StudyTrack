@@ -317,7 +317,7 @@ class AgentApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "commitment and item outcomes keep drops and eligibility gates with the owner" do
+  test "an integration records outcomes, drops and eligibility gates for the owner" do
     course = Course.create!(name: "Calculus", color: "#123456")
     task = Commitment.create!(course:, title: "Problem set 3", due_on: Date.new(2026, 11, 30))
     future = Commitment.create!(course:, title: "Problem set 4", due_on: Date.new(2026, 12, 9))
@@ -329,11 +329,17 @@ class AgentApiTest < ActionDispatch::IntegrationTest
     travel_to(ROLLOVER + 1.hour) do
       put "/api/v1/commitments/#{task.id}/outcome", params: { outcome: "dropped", expected_event_id: 0 },
         headers: writer.merge(key("1")), as: :json
-      assert_response :bad_request
+      assert_response :ok
+      assert_equal "dropped", task.reload.outcome
 
       put "/api/v1/commitments/#{gate.id}/outcome", params: { outcome: "met", expected_event_id: 0 },
         headers: writer.merge(key("2")), as: :json
-      assert_response :unprocessable_entity
+      assert_response :ok
+      assert_equal "met", gate.reload.outcome
+
+      put "/api/v1/commitments/#{gate.id}/outcome", params: { outcome: "passed", expected_event_id: 0 },
+        headers: writer.merge(key("2b")), as: :json
+      assert_response :bad_request
 
       put "/api/v1/commitments/#{future.id}/outcome", params: { outcome: "missed", expected_event_id: 0 },
         headers: writer.merge(key("3")), as: :json
@@ -343,14 +349,14 @@ class AgentApiTest < ActionDispatch::IntegrationTest
         headers: writer.merge(key("4")), as: :json
       assert_response :not_found
 
-      put "/api/v1/commitments/#{task.id}/outcome", params: { outcome: "met", expected_event_id: 0 },
+      put "/api/v1/commitments/#{task.id}/outcome", params: { outcome: "met", expected_event_id: Event.maximum(:id) },
         headers: writer.merge(key("5")), as: :json
       assert_response :ok
       assert_schema_fields "CommitmentWriteResult", response.parsed_body
       assert_equal "met", task.reload.outcome
       assert_equal "client:muse-outcomes", Event.where(entity_type: "Commitment").last.actor
 
-      put "/api/v1/items/#{item.id}/completion", params: { done: true, expected_event_id: 0 },
+      put "/api/v1/items/#{item.id}/completion", params: { done: true, expected_event_id: Event.maximum(:id) },
         headers: writer.merge(key("6")), as: :json
       assert_response :ok
       assert_schema_fields "ItemWriteResult", response.parsed_body

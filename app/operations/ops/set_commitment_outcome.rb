@@ -4,7 +4,7 @@ module Ops
       confirm_drop!(outcome.presence, confirmed: confirmed)
       transaction do
         commitment = Commitment.find(commitment_id)
-        require_owner! if commitment.kind == "gate" && outcome != "dropped"
+        require_owner_or_client! if commitment.kind == "gate" && outcome != "dropped"
         commitment.outcome = outcome.presence
         if commitment.outcome_changed?
           day = StudyDay.new(User.sole) if commitment.outcome == "missed"

@@ -27,6 +27,10 @@ module Api
       class IdempotencyMismatch < StandardError; end
       rescue_from IdempotencyMismatch, with: :idempotency_mismatch
 
+      # A JSON body field with the wrong type or format.
+      class InvalidField < StandardError; end
+      rescue_from InvalidField, with: ->(error) { render_error("invalid_request", error.message, status: :bad_request) }
+
       private
         def authenticate_integration!
           response.headers["Cache-Control"] = "no-store"
@@ -156,6 +160,76 @@ module Api
         rescue Date::Error
           render_error("invalid_request", "Use an ISO 8601 study date (YYYY-MM-DD).", status: :bad_request)
           nil
+        end
+
+        def path_id
+          Integer(request.path_parameters[:id].to_s, 10)
+        rescue ArgumentError
+          raise ActiveRecord::RecordNotFound
+        end
+
+        # The JSON body fields named in spec ({ name: type }), type-checked. Absent fields are left
+        # out, so a PATCH changes only what it sends. Types: :string, :text (string or null),
+        # :date, :nullable_date, :integer, :nullable_integer, :boolean, :array.
+        def body_fields(spec)
+          body = request.request_parameters
+          spec.each_with_object({}) do |(name, type), fields|
+            next unless body.key?(name.to_s)
+
+            fields[name] = cast_field(name, type, body[name.to_s])
+          end
+        end
+
+        def require_fields!(fields, *names)
+          missing = names.reject { |name| fields[name].present? }
+          raise InvalidField, "Missing #{missing.join(', ')}." if missing.any?
+        end
+
+        def cast_field(name, type, value)
+          return nil if value.nil? && type.in?(%i[text nullable_date nullable_integer])
+
+          case type
+          when :string, :text then return value if value.is_a?(String)
+          when :date, :nullable_date
+            return Date.iso8601(value) if value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+          when :integer, :nullable_integer then return value if value.is_a?(Integer)
+          when :boolean then return value if value == true || value == false
+          when :array then return value if value.is_a?(Array)
+          end
+          raise InvalidField, "#{name} must be #{FIELD_TYPES.fetch(type)}."
+        rescue Date::Error
+          raise InvalidField, "#{name} must be #{FIELD_TYPES.fetch(type)}."
+        end
+
+        FIELD_TYPES = {
+          string: "a string", text: "a string or null", date: "an ISO date (YYYY-MM-DD)",
+          nullable_date: "an ISO date (YYYY-MM-DD) or null", integer: "an integer",
+          nullable_integer: "an integer or null", boolean: "true or false", array: "an array"
+        }.freeze
+
+        def course_data(course)
+          { "id" => course.id, "name" => course.name, "color" => course.color, "brief_md" => course.brief_md,
+            "archived" => course.archived_at.present? }
+        end
+
+        def commitment_data(commitment)
+          { "id" => commitment.id, "course_id" => commitment.course_id, "title" => commitment.title,
+            "kind" => commitment.kind, "due_on" => commitment.due_on&.iso8601, "due_time" => commitment.due_time,
+            "due_timezone" => commitment.due_timezone, "note" => commitment.note, "outcome" => commitment.outcome,
+            "resolved_at" => commitment.resolved_at&.utc&.iso8601 }
+        end
+
+        def list_data(list, items: list.items.where(archived_at: nil).order(:position, :id).limit(500))
+          { "id" => list.id, "course_id" => list.course_id, "name" => list.name, "done_means" => list.done_means,
+            "target_on" => list.target_on&.iso8601, "display" => list.display, "archived" => list.archived_at.present?,
+            "items" => items.map { |item| item_data(item) } }
+        end
+
+        def item_data(item)
+          { "id" => item.id, "list_id" => item.list_id, "label" => item.label, "title" => item.title,
+            "group_label" => item.group_label, "due_on" => item.due_on&.iso8601, "note" => item.note,
+            "commitment_id" => item.commitment_id, "done" => item.done?,
+            "done_on" => item.completion_date(study_day)&.iso8601, "archived" => item.archived_at.present? }
         end
 
         def timer_data(session)
