@@ -1,7 +1,7 @@
 <section class="scroll-mt-20 space-y-3" id="settings-integrations" aria-labelledby="settings-integrations-title">
   <h2 class="font-display text-2xl font-semibold" id="settings-integrations-title">Integration tokens</h2>
   <%= render RubyUI::Card.new(class: "space-y-4 bg-card p-5 text-sm shadow-card") do %>
-    <p class="text-muted-foreground">Give an external app permission to use your StudyTrack API. Create a separate token for each app.</p>
+    <p class="text-muted-foreground">Give an external app or agent permission to use your StudyTrack API. Create a separate token for each one.</p>
 
     <% if secret.present? %>
       <div class="space-y-2 rounded-lg border border-border bg-background p-3" role="status">
@@ -17,7 +17,7 @@
           <li class="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <div class="min-w-0">
               <p class="wrap-anywhere font-semibold"><%= token.name %></p>
-              <p class="text-xs text-muted-foreground"><%= token.scopes.join(", ") %></p>
+              <p class="text-xs text-muted-foreground"><%= token.scopes.join(", ") %> · <%= token_last_used(token) %></p>
             </div>
             <%= button_to "Revoke", integration_token_settings_path(token), method: :delete,
                   aria: { label: "Revoke token for #{token.name}" },
@@ -52,11 +52,7 @@
       </div>
       <fieldset class="space-y-1"<% if token_form.errors[:scopes].any? %> aria-describedby="integration-token-error"<% end %>>
         <legend class="font-semibold">Permissions</legend>
-        <% [
-          ["read", "Read study activity"],
-          ["timer", "Start and stop study timers"],
-          ["context:write", "Send context feeds"]
-        ].each do |scope, label| %>
+        <% IntegrationToken::SCOPES.map { |scope| [scope, scope_label(scope)] }.each do |scope, label| %>
           <% input_id = "integration_scope_#{scope.tr(':', '_')}" %>
           <label for="<%= input_id %>" class="group flex min-h-8 w-fit cursor-pointer items-center gap-2 max-sm:min-h-11">
             <span class="grid size-11 shrink-0 place-items-center sm:size-6">

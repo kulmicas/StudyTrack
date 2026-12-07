@@ -339,7 +339,7 @@ await inViewports([], async (page, run, viewport) => {
     }
     if (name === "settings") {
       await page.getByLabel("App name").fill("Study-widget")
-      await page.getByRole("checkbox", { name: "Start and stop study timers" }).check()
+      await page.locator("#settings-integrations").getByRole("checkbox", { name: "Start and stop study timers" }).check()
       await page.getByRole("button", { name: "Create token" }).click()
       const secret = page.locator("#new-integration-token")
       await secret.waitFor()
@@ -351,6 +351,26 @@ await inViewports([], async (page, run, viewport) => {
       await secret.waitFor({ state: "detached" })
       await page.getByRole("button", { name: "Revoke token for Study-widget" }).click()
       await page.getByText("No integration tokens yet", { exact: true }).waitFor()
+
+      await page.goto(`${BASE}/settings#settings-muse`)
+      await page.locator("#settings-muse").getByRole("checkbox", { name: "Change day plans" }).check()
+      await page.getByRole("button", { name: "Connect Muse" }).click()
+      const museSecret = page.locator("#new-muse-token")
+      await museSecret.waitFor()
+      if (!/^st_[a-zA-Z0-9_-]{43}$/.test(await museSecret.textContent())) {
+        failures++
+        console.log("FAIL connecting Muse did not reveal a token")
+      }
+      if (await page.getByRole("textbox", { name: "Setup prompt for your Muse" }).inputValue().then(text => text.includes("st_"))) {
+        failures++
+        console.log("FAIL the Muse setup prompt contains a token")
+      }
+      await page.getByText("Muse is connected").waitFor()
+      await page.goto(`${BASE}/settings#settings-muse`)
+      await museSecret.waitFor({ state: "detached" })
+      page.once("dialog", dialog => dialog.accept())
+      await page.getByRole("button", { name: "Revoke your Muse's token" }).click()
+      await page.getByRole("button", { name: "Connect Muse" }).waitFor()
     }
   }
   if (wanted("today-grouped")) {

@@ -14,7 +14,7 @@
 // checkin-form-graded, checkin-pending, checkin-reply, checkin-assistant-off, checkin-adjust, chat,
 // replan-dialog-off, replan-dialog, replan-result, plan-edit, plan-edit-error, session-edit,
 // session-edit-error, courses, course-show, course-intake, course-intake-off, review, settings,
-// settings-models, settings-integrations, settings-integrations-error, setup-1, setup-2.
+// settings-models, settings-integrations, settings-muse, settings-integrations-error, setup-1, setup-2.
 // Add a state to STATES below (name, seed state, steps).
 import { chromium } from "playwright-core"
 import { execSync } from "node:child_process"
@@ -84,7 +84,7 @@ const STATES = [
   ["settings-integrations", "integration_settings", async page => {
     await page.goto(`${BASE}/settings#settings-integrations`)
     await page.getByLabel("App name").fill("Study-widget")
-    await page.getByRole("checkbox", { name: "Start and stop study timers" }).check()
+    await page.locator("#settings-integrations").getByRole("checkbox", { name: "Start and stop study timers" }).check()
     await page.getByRole("button", { name: "Create token" }).click()
     const secret = page.locator("#new-integration-token")
     await secret.waitFor()
@@ -93,6 +93,15 @@ const STATES = [
     await page.getByText(/Problem set 4 is due Friday/).waitFor()
     // Keep the issued token out of the review screenshots.
     await secret.evaluate(element => { element.textContent = "st_example0000000000000000000000000000000000000" })
+  }],
+  ["settings-muse", "integration_settings", async page => {
+    await page.goto(`${BASE}/settings#settings-muse`)
+    await page.locator("#settings-muse").getByRole("checkbox", { name: "Start and stop study timers" }).check()
+    await page.getByRole("button", { name: "Connect Muse" }).click()
+    const secret = page.locator("#new-muse-token")
+    await secret.waitFor()
+    await secret.evaluate(element => { element.textContent = "st_example0000000000000000000000000000000000000" })
+    await page.locator("#settings-muse").scrollIntoViewIfNeeded()
   }],
   ["settings-integrations-error", "integration_settings", async page => {
     await page.goto(`${BASE}/settings#settings-integrations`)

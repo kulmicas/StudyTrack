@@ -2,7 +2,7 @@ module Ops
   class FactoryReset < Command
     CONFIRMATION = "RESET"
     MODELS = [
-      AiUsage, StudyPreference, ExternalContextFeed, IntegrationToken, Event, CheckIn, AgentConfirmation, AgentTurn, AgentConversation,
+      AiUsage, StudyPreference, ExternalContextFeed, ApiIdempotencyKey, IntegrationToken, Event, CheckIn, AgentConfirmation, AgentTurn, AgentConversation,
       CommitmentEvidence, ProgressMark, Item, List, Commitment,
       StudySession, Allocation, DayPlan, Course, User
     ].freeze

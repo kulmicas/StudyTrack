@@ -1,5 +1,8 @@
 class IntegrationToken < ApplicationRecord
-  SCOPES = %w[read timer context:write].freeze
+  SCOPES = %w[read timer context:write plan:write check_in:write commitment:write].freeze
+  # Writes that change the owner's study record. Each one is opt-in when a token is created.
+  WRITE_SCOPES = %w[plan:write check_in:write commitment:write].freeze
+  LAST_USED_PRECISION = 1.minute
   NAME_PATTERN = /\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\z/
   TOKEN_PATTERN = /\Ast_[a-zA-Z0-9_-]{43}\z/
 
@@ -22,6 +25,14 @@ class IntegrationToken < ApplicationRecord
 
   def scope?(scope)
     scopes.include?(scope.to_s)
+  end
+
+  # Usage metadata, not an audited change: skip validations, callbacks and the event log, and write
+  # at most once a minute so frequent polling doesn't turn every read into a database write.
+  def touch_last_used!(now = Time.current)
+    return if last_used_at && last_used_at > now - LAST_USED_PRECISION
+
+    update_column(:last_used_at, now)
   end
 
   private

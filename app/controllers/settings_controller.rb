@@ -48,6 +48,8 @@ class SettingsController < ApplicationController
   end
 
   def create_integration_token
+    return create_muse_token if params[:preset] == "muse"
+
     attributes = params.expect(integration_token: [ :name, scopes: [] ])
     @new_integration_secret = Ops::CreateIntegrationToken.call(actor: "owner", name: attributes[:name], scopes: attributes[:scopes])
     no_store
@@ -90,6 +92,21 @@ class SettingsController < ApplicationController
   end
 
   private
+    # The "Connect your Muse" preset: a token named muse with read and context:write, plus any of
+    # the optional scopes the owner ticked. The API itself stays agent-neutral.
+    def create_muse_token
+      optional = Array(params.dig(:integration_token, :scopes)) & IntegrationsHelper::MUSE_OPTIONAL_SCOPES
+      @muse_selected_scopes = optional
+      @new_integration_secret = Ops::CreateIntegrationToken.call(actor: "owner", name: IntegrationsHelper::MUSE_TOKEN_NAME,
+        scopes: IntegrationsHelper::MUSE_RECOMMENDED_SCOPES + optional)
+      @new_secret_preset = "muse"
+      no_store
+      render_integration_settings(status: :created)
+    rescue ActiveRecord::RecordInvalid
+      @muse_error = "A token named muse already exists. Revoke it below, then connect again."
+      render_integration_settings(status: :unprocessable_entity)
+    end
+
     def render_integration_settings(status:)
       @owner = Current.user
       load_settings_extras(@owner)
@@ -101,6 +118,7 @@ class SettingsController < ApplicationController
       @preferences = StudyPreference.active.order(:id)
       @context_feeds = ExternalContextFeed.recent_first.limit(ExternalContextFeed::MAX_ACTIVE)
       @integration_tokens = IntegrationToken.order(:name)
+      @muse_token = @integration_tokens.find { |token| token.name == IntegrationsHelper::MUSE_TOKEN_NAME }
       @integration_token_form ||= IntegrationToken.new(scopes: [ "read" ])
     end
 end

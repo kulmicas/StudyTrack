@@ -3,7 +3,7 @@ module Ops
     # Set or clear the only completion fact, done_on, for items in one list.
     def call(list_id: nil, labels: [], done_on: nil, item_id: nil, done: nil, today:)
       if item_id
-        require_owner!
+        require_owner_or_client!
         return set_item(item_id, done, today)
       end
 

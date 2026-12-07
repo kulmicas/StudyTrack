@@ -6,6 +6,8 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 **Integrations:** Settings issues one-time, scoped, revocable client tokens. The v1 API provides study-day state, timer start/stop, a resumable metadata-only SSE stream and expiring external context feeds. The owner can inspect feed text in Settings. Restore clears tokens. See the [client skill](integrations/studytrack-client/SKILL.md) and [OpenAPI contract](integrations/studytrack-client/references/openapi.yaml).
 
+**Personal agents (2026-12-07):** "Works great with your Muse". `GET /api/v1/agent/context` (versioned JSON) and `.md` (the same snapshot as Markdown) give an agent today, courses, a daily series, trends, check-ins, commitments, coursework, preferences, fenced external feeds and data notes. Opt-in scopes `plan:write`, `check_in:write` and `commitment:write` add audited writes with `Idempotency-Key` replay and `expected_event_id` conflicts. Settings has a "Connect your Muse" preset, a copyable setup prompt and last-used times. See the [Muse guide](integrations/muse/SKILL.md). Verified with integration tests, the browser check and a live HTTP run (write, replay, 409). Not yet tried with a real Muse.
+
 **Integration smoke test:** Over private HTTPS, a read token issued in Settings could read the study-day state. After revocation, the same token returned HTTP 401.
 
 **Verification:** 253 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
@@ -51,7 +53,7 @@ Tool descriptions now explain `replan_day`'s patch semantics and the commitment 
 
 1. **Fix two observed planner misses.** The seven-turn DeepSeek V4 Flash check-in evaluation applied one of two exact corrections and had a 10.93s median latency. It kept 30 minutes for an excluded course and scheduled 330 minutes on a saved Sunday off. Supply the target weekday from StudyDay and disambiguate “no other courses” in the budget-patching prompt. Re-run the scenarios to verify both.
 2. **Try the release on a phone** over Tailscale. Exercise first-run setup on an empty development instance, then check onboarding, timer start/stop, and chat reconnect after switching apps.
-3. **Try one external client** against a development instance. Use a read-only token, display today's course minutes, verify update and rollover behavior, then revoke access.
+3. **Connect the owner's Muse** to the development instance with read + context:write, check the setup prompt and a week of context, then decide on write scopes. Decide how to keep agents on the tailnet away from the unauthenticated web UI (see the agent API notes in DECISIONS).
 4. **Evaluate planning quality** with `SCENARIO=checkin script/agent_eval/run`. The expanded harness checks stated totals, corrections, competing deadlines, Sunday preferences and late check-ins. Review per-model failures and latency before recommending a model.
 5. **Dogfood a real week** when Mico chooses to try the Rails app. Log agent misses and gaps in the daily loop.
 6. **Decide** whether to separate retrospective context from check-in planning, and whether multiple plan corrections in a single turn should undo together.

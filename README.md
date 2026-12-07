@@ -24,4 +24,10 @@ Open [localhost:3000](http://localhost:3000) to finish setup. To use StudyTrack 
 
 ![Review showing planned and recorded study time, days on plan, and course balance](docs/review.png)
 
+## Works great with your Muse
+
+Connect StudyTrack to your personal Muse over your private tailnet. Your Muse can see how studying is actually going, spot drift, help re-plan, and keep context across days — with scoped, revocable access you control.
+
+In **Settings → Connect your Muse**, create a token and copy the setup prompt. Your Muse reads a compact brief from `/api/v1/agent/context.md`. Its token can start timers, change plans, record check-ins or mark outcomes only if you allow each one. StudyTrack isn't affiliated with or endorsed by the makers of Muse, and the same API works with any agent that can send HTTP requests ([Muse guide](docs/integrations/muse/SKILL.md) · [API guide](docs/integrations/studytrack-client/SKILL.md)).
+
 [Self-hosting and backups](docs/self-hosting.md) · [MIT license](LICENSE) · [Third-party notices](vendor/licenses/README.md)

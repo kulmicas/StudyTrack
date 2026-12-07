@@ -33,6 +33,10 @@ class DatabaseRestore
             ApplicationRecord.with_connection { |connection| BackupFile.validate!(candidate, against: connection.raw_connection) }
             # Restoring a snapshot must never reactivate a revoked credential.
             candidate.execute("DELETE FROM integration_tokens")
+            # Stored replays belong to the revoked tokens' clients.
+            if candidate.get_first_value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'api_idempotency_keys'")
+              candidate.execute("DELETE FROM api_idempotency_keys")
+            end
             record_generation!(candidate, generation)
           end
           unless candidate.get_first_value("PRAGMA journal_mode = DELETE") == "delete"

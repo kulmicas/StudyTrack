@@ -137,8 +137,11 @@
     <% end %>
   </section>
 
+  <%= render "settings/muse", token: @muse_token, secret: (@new_integration_secret if @new_secret_preset == "muse"),
+        error: @muse_error, selected: @muse_selected_scopes %>
+
   <%= render "settings/integration_tokens", tokens: @integration_tokens, token_form: @integration_token_form,
-        secret: @new_integration_secret, input_class: input_class %>
+        secret: (@new_integration_secret unless @new_secret_preset == "muse"), input_class: input_class %>
 
   <%= render "settings/context_feeds", feeds: @context_feeds %>
 

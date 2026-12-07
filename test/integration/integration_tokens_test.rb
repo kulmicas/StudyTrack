@@ -71,6 +71,48 @@ class IntegrationTokensTest < ActionDispatch::IntegrationTest
     assert_nil event.after
   end
 
+  test "connect your Muse creates a recommended token once and shows a setup prompt without the secret" do
+    get settings_path
+    assert_response :success
+    assert_select "#settings-muse h2", "Connect your Muse"
+    assert_select "#settings-muse p", /Works great with your Muse\. Give your Muse private, scoped access/
+    assert_select "#settings-muse textarea", /<studytrack-machine>\.<your-tailnet>\.ts\.net/
+    assert_select "#settings-muse", /Keep StudyTrack private to your tailnet/
+
+    assert_difference "IntegrationToken.count" do
+      host! "studytrack.example-tailnet.ts.net"
+      post integration_tokens_settings_path, params: { preset: "muse",
+        integration_token: { name: "admin", scopes: [ "plan:write", "admin", "check_in:write" ] } }
+    end
+    assert_response :created
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+    raw = css_select("#new-muse-token").sole.text
+    assert_empty css_select("#new-integration-token")
+    token = IntegrationToken.authenticate(raw)
+    assert_equal "muse", token.name
+    assert_equal %w[read context:write plan:write check_in:write], token.scopes
+    prompt = css_select("#settings-muse textarea").sole.text
+    assert_includes prompt, "Base URL: http://studytrack.example-tailnet.ts.net"
+    assert_includes prompt, "/api/v1/agent/context.md"
+    assert_includes prompt, "Never put the token in prompts"
+    assert_not_includes prompt, raw
+
+    assert_no_difference "IntegrationToken.count" do
+      post integration_tokens_settings_path, params: { preset: "muse", integration_token: { scopes: [] } }
+    end
+    assert_response :unprocessable_entity
+
+    get settings_path
+    assert_select "#settings-muse", /Muse is connected/
+    assert_select "#settings-muse", /Never used/
+    assert_select "#settings-muse button", "Revoke"
+    assert_not_includes response.body, raw
+
+    token.touch_last_used!(2.minutes.ago)
+    get settings_path
+    assert_select "#settings-muse", /Last used 2 minutes ago/
+  end
+
   test "management requires setup" do
     User.delete_all
     assert_no_difference "IntegrationToken.count" do

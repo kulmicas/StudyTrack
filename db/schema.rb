@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_121000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   create_table "agent_confirmations", force: :cascade do |t|
     t.integer "agent_turn_id", null: false
     t.string "action", null: false
@@ -72,6 +72,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_121000) do
     t.index ["course_id"], name: "index_allocations_on_course_id"
     t.index ["study_date", "course_id"], name: "index_allocations_on_study_date_and_course_id", unique: true
     t.check_constraint "typeof(minutes) = 'integer' AND minutes BETWEEN 0 AND 1440", name: "valid_allocation_minutes"
+  end
+
+  create_table "api_idempotency_keys", force: :cascade do |t|
+    t.string "actor", null: false
+    t.string "key", null: false
+    t.string "request_digest", null: false
+    t.integer "status", null: false
+    t.json "body", null: false
+    t.datetime "created_at", null: false
+    t.index ["actor", "key"], name: "index_api_idempotency_keys_on_actor_and_key", unique: true
+    t.index ["created_at"], name: "index_api_idempotency_keys_on_created_at"
   end
 
   create_table "check_ins", force: :cascade do |t|
@@ -187,6 +198,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_121000) do
     t.json "scopes", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "last_used_at"
     t.index ["name"], name: "index_integration_tokens_on_name", unique: true
     t.index ["token_digest"], name: "index_integration_tokens_on_token_digest", unique: true
   end

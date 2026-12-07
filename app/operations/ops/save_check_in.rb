@@ -6,7 +6,9 @@ module Ops
         raise Rejected, "Choose today or a past study day." if study_date > study_day.date_at
 
         check_in = CheckIn.find_or_initialize_by(study_date:)
-        if @actor == "owner"
+        # An integration relays the owner's own answers (their agent asked them), so it records the
+        # same fields the owner does and is attributed as the client in the check-in and event log.
+        if @actor == "owner" || @actor.start_with?("client:")
           raise ArgumentError unless (fields.keys - CheckIn::OWNER_FIELDS).empty?
 
           check_in.assign_attributes(fields)

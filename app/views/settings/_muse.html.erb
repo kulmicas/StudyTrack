@@ -1,0 +1,85 @@
+<%# Muse is the marketed preset over the agent-neutral integration API: a token named "muse" with
+    recommended scopes, a one-time secret, and a setup prompt the owner pastes into their Muse. %>
+<section class="scroll-mt-20 space-y-3" id="settings-muse" aria-labelledby="settings-muse-title">
+  <h2 class="font-display text-2xl font-semibold" id="settings-muse-title">Connect your Muse</h2>
+  <%= render RubyUI::Card.new(class: "space-y-4 bg-card p-5 text-sm shadow-card") do %>
+    <p>Works great with your Muse. Give your Muse private, scoped access to your study context over your tailnet.</p>
+
+    <% if secret.present? %>
+      <div class="space-y-2 rounded-lg border border-border bg-background p-3" role="status" data-controller="clipboard">
+        <p class="font-semibold">Muse token created</p>
+        <p>Copy it now and save it in your Muse’s secret store. It’s only shown once.</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <code id="new-muse-token" data-clipboard-target="source" class="min-w-0 flex-1 select-all wrap-anywhere rounded-md bg-card px-3 py-2"><%= secret %></code>
+          <%= render RubyUI::Button.new(type: :button, variant: :outline, class: "bg-card max-sm:min-h-11",
+                data: { clipboard_target: "button", action: "clipboard#copy" }) { "Copy token" } %>
+        </div>
+        <p class="sr-only" aria-live="polite" data-clipboard-target="status"></p>
+      </div>
+    <% end %>
+
+    <% if token %>
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5">
+        <div class="min-w-0">
+          <p class="flex items-center gap-2 font-semibold">
+            <span class="size-2 rounded-full bg-success" aria-hidden="true"></span> Muse is connected
+          </p>
+          <p class="text-xs text-muted-foreground"><%= token_last_used(token) %> · <%= token.scopes.map { |scope| scope_label(scope) }.join(" · ") %></p>
+        </div>
+        <%= button_to "Revoke", integration_token_settings_path(token), method: :delete,
+              form: { data: { turbo_confirm: "Revoke your Muse's access? It will get 401 errors until you connect it again." } },
+              aria: { label: "Revoke your Muse's token" },
+              class: "min-h-8 shrink-0 cursor-pointer rounded-md border border-input bg-card px-2.5 text-xs font-semibold text-destructive-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      </div>
+      <p class="text-xs text-muted-foreground">To change what your Muse can do, revoke this token and connect again.</p>
+    <% else %>
+      <%= form_with url: integration_tokens_settings_path(anchor: "settings-muse"), scope: :integration_token,
+            data: { turbo: false }, class: "space-y-3" do |form| %>
+        <%= hidden_field_tag :preset, "muse", id: nil %>
+        <% if error.present? %>
+          <p id="muse-token-error" role="alert" class="rounded-md border border-emphasis-border bg-emphasis-soft p-3 text-destructive-ink"><%= error %></p>
+        <% end %>
+        <fieldset class="space-y-1">
+          <legend class="font-semibold">What your Muse can do</legend>
+          <% IntegrationsHelper::MUSE_RECOMMENDED_SCOPES.each do |scope| %>
+            <p class="flex min-h-8 items-center gap-2 max-sm:min-h-11">
+              <span class="grid size-11 shrink-0 place-items-center sm:size-6" aria-hidden="true"><%= icon "check", class: "size-4 text-primary" %></span>
+              <span><%= scope_label(scope) %> <span class="text-xs text-muted-foreground">· always on</span></span>
+            </p>
+          <% end %>
+          <p class="pt-2 text-xs text-muted-foreground">Optional. Your Muse should still ask before using these.</p>
+          <% IntegrationsHelper::MUSE_OPTIONAL_SCOPES.each do |scope| %>
+            <% input_id = "muse_scope_#{scope.tr(':', '_')}" %>
+            <label for="<%= input_id %>" class="group flex min-h-8 w-fit cursor-pointer items-center gap-2 max-sm:min-h-11">
+              <span class="grid size-11 shrink-0 place-items-center sm:size-6">
+                <%= check_box_tag "integration_token[scopes][]", scope, Array(selected).include?(scope), id: input_id,
+                      class: "peer col-start-1 row-start-1 size-full cursor-pointer appearance-none opacity-0" %>
+                <span class="pointer-events-none col-start-1 row-start-1 size-4 rounded-sm border border-muted-foreground bg-card group-hover:border-primary peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring" aria-hidden="true"></span>
+                <%= icon "check", class: "pointer-events-none col-start-1 row-start-1 hidden size-3 text-primary-foreground peer-checked:block" %>
+              </span>
+              <span class="min-w-0"><%= scope_label(scope) %></span>
+            </label>
+          <% end %>
+        </fieldset>
+        <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { "Connect Muse" } %>
+      <% end %>
+    <% end %>
+
+    <details class="rounded-lg border border-border" data-controller="clipboard"<%= " open" if secret.present? %>>
+      <summary class="min-h-11 cursor-pointer px-3.5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-ring">Setup prompt for your Muse</summary>
+      <div class="space-y-2 px-3.5 pb-3.5">
+        <p class="text-xs text-muted-foreground">Paste this into your Muse, then give it the token through its secret store — not in the chat.</p>
+        <textarea readonly rows="12" aria-label="Setup prompt for your Muse" data-clipboard-target="source"
+                  class="w-full resize-y rounded-md border border-input bg-background p-3 font-mono text-xs leading-5"><%= muse_setup_prompt %></textarea>
+        <%= render RubyUI::Button.new(type: :button, variant: :outline, class: "bg-card max-sm:min-h-11",
+              data: { clipboard_target: "button", action: "clipboard#copy" }) { "Copy prompt" } %>
+        <p class="sr-only" aria-live="polite" data-clipboard-target="status"></p>
+      </div>
+    </details>
+
+    <div class="flex items-start gap-2 rounded-lg border border-highlight-border bg-highlight/20 px-3.5 py-3">
+      <%= icon "circle-alert", class: "mt-0.5 size-4 shrink-0 text-warning-ink" %>
+      <p>Keep StudyTrack private to your tailnet unless you deliberately expose it. The token limits what your Muse can do through the API, but any device that can open these pages, or sign in to the StudyTrack machine, can do everything you can. Don’t give your Muse SSH access to that machine.</p>
+    </div>
+  <% end %>
+</section>
