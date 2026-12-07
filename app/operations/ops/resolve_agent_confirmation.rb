@@ -23,7 +23,7 @@ module Ops
         Current.set(agent_turn: turn) do
           case confirmation.action
           when "archive_course"
-            ConfirmedArchive.call(actor: turn.actor, course_id: arguments.fetch("course_id"))
+            SetCourseArchived.call(actor: turn.actor, course_id: arguments.fetch("course_id"), archived: true, confirmed: true)
           when "drop_commitment"
             SetCommitmentOutcome.call(actor: turn.actor, commitment_id: arguments.fetch("commitment_id"),
               outcome: "dropped", confirmed: true)
@@ -44,16 +44,6 @@ module Ops
         end
       rescue ActiveRecord::RecordNotFound
         raise Rejected, "The records changed. Ask the assistant to review them again.", cause: nil
-      end
-
-      class ConfirmedArchive < Command
-        def call(course_id:)
-          course = Course.active.find(course_id)
-          raise Rejected, "Stop the course timer before archiving." if course.study_sessions.running.exists?
-
-          course.archived_at = Time.current
-          save(course)
-        end
       end
   end
 end

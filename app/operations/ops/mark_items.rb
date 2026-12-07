@@ -12,12 +12,12 @@ module Ops
         list = List.find(list_id)
         items = resolve_items(list, labels)
         items.each do |item|
-          if @actor.start_with?("agent:") && (done_on.nil? || item.done? && item.done_on != done_on)
+          if agent? && (done_on.nil? || item.done? && item.done_on != done_on)
             raise Rejected, "The assistant can record completion without changing existing completion dates."
           end
 
           if item.completion_via_commitment?
-            raise Rejected, "Record the submission on its commitment." if @actor.start_with?("agent:")
+            raise Rejected, "Record the submission on its commitment." if agent?
 
             complete_commitment(item, done_on.present?)
             next

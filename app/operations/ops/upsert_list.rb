@@ -6,7 +6,7 @@ module Ops
     # Create or update a list and reconcile its items by label. Done items are
     # never deleted. Omitted open items are archived unless merge_items is set.
     def call(course_id:, items: nil, list_id: nil, name: nil, merge_items: false, **attributes)
-      if @actor.start_with?("agent:") && attributes[:display] == "slider"
+      if agent? && attributes[:display] == "slider"
         raise Rejected, "Choose a supported list display."
       end
 
@@ -65,7 +65,7 @@ module Ops
           if item.persisted? && item.will_save_change_to_completion_via_commitment? && item.commitment_evidences.exists?
             raise Rejected, "Preserve the completion source used by existing eligibility evidence."
           end
-          if @actor.start_with?("agent:")
+          if agent?
             raise Rejected, "Each item needs a material, commitment, or owner source and reference." unless item.sourced?
             raise Rejected, "Use a concrete, checkable item without a time target." unless item.checkable_label?
           end

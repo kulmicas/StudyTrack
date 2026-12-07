@@ -60,7 +60,7 @@ module Ops
         if commitments.size > MAX_COMMITMENTS || items.size > MAX_ITEMS
           raise Rejected, "Import at most #{MAX_COMMITMENTS} commitments and #{MAX_ITEMS} items at once."
         end
-        if items.any? && @actor.start_with?("agent:") && source_text.to_s.strip.empty?
+        if items.any? && agent? && source_text.to_s.strip.empty?
           raise Rejected, "Provide the pasted source text to ground imported items."
         end
       end

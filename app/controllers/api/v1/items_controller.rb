@@ -5,12 +5,11 @@ module Api
       before_action -> { require_scope!("coursework:write") }
 
       def destroy
-        cursor = expected_event_id or return
-        key = idempotency_key or return
+        cursor = expected_event_id
 
-        idempotent_write(key) do
+        idempotent_write do
           item = Item.find(path_id)
-          check_expected_event!(cursor, [ "Item", item.id ])
+          check_expected_event!(cursor, item)
           Ops::ArchiveItem.call(actor: integration_actor, item_id: item.id)
           [ 200, write_response("archived", { "type" => "item", "id" => item.id }) ]
         end

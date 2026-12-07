@@ -6,6 +6,24 @@ class CourseworkOperationsTest < ActiveSupport::TestCase
     @today = Date.current
   end
 
+  test "archiving a course needs the owner, an integration or a confirmed request, and keeps its first date" do
+    assert_raises(Ops::Command::Rejected) do
+      Ops::SetCourseArchived.call(actor: "agent:test-model", course_id: @course.id, archived: true)
+    end
+    assert_nil @course.reload.archived_at
+
+    Ops::SetCourseArchived.call(actor: "agent:test-model", course_id: @course.id, archived: true, confirmed: true)
+    archived_at = @course.reload.archived_at
+    travel 1.hour
+    assert_no_difference "Event.count" do
+      Ops::SetCourseArchived.call(actor: "client:muse", course_id: @course.id, archived: true)
+    end
+    assert_equal archived_at, @course.reload.archived_at
+
+    Ops::SetCourseArchived.call(actor: "owner", course_id: @course.id, archived: false)
+    assert_nil @course.reload.archived_at
+  end
+
   test "creating a course creates and audits its Loose list" do
     course = nil
     assert_difference({ "Course.count" => 1, "List.count" => 1, "Event.count" => 2 }) do

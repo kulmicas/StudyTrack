@@ -9,19 +9,18 @@ module Api
       before_action -> { require_scope!("plan:write") }
 
       def update
-        date = path_date or return
-        cursor = expected_event_id or return
-        request_data = parse_body or return
-        key = idempotency_key or return
+        date = path_date
+        cursor = expected_event_id
+        request_data = parse_body
 
-        idempotent_write(key) do
+        idempotent_write do
           today = study_day.date_at
           unless date.between?(today, today + MAX_DAYS_AHEAD)
             raise Ops::Command::Rejected, "Plan today or a study day up to #{MAX_DAYS_AHEAD} days ahead."
           end
 
           plan = DayPlan.for_date(date)
-          check_expected_event!(cursor, [ "DayPlan", plan.id ])
+          check_expected_event!(cursor, plan)
           result = Ops::ReplanDay.call(actor: integration_actor, study_date: date, operation_id: SecureRandom.uuid,
             expected_revision: plan.revision, entries: entries_for(plan, request_data),
             item_ids: request_data[:item_ids], decision: request_data[:decision])
@@ -40,10 +39,8 @@ module Api
             (item_ids.nil? || item_ids.is_a?(Array) && item_ids.size <= 100) &&
             (decision != "rest" || allocations.empty? && item_ids.nil?)
           unless valid
-            render_error("invalid_request", "Send allocations as [{course_id, minutes 0–1440, starting_point?}], " \
-              "optional item_ids, and decision provisional, agree or rest (rest takes no allocations or items).",
-              status: :bad_request)
-            return
+            raise InvalidField, "Send allocations as [{course_id, minutes 0–1440, starting_point?}], " \
+              "optional item_ids, and decision provisional, agree or rest (rest takes no allocations or items)."
           end
 
           { allocations:, item_ids:, decision: (decision unless decision == "provisional") }

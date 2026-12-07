@@ -13,6 +13,7 @@ module Ops
         actor.match?(/\A(?:owner|agent:[^\s]+|client:[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})\z/)
 
       @actor = actor
+      @role = actor.split(":", 2).first
     end
 
     private
@@ -64,8 +65,13 @@ module Ops
         (encrypted.map(&:to_s) + record.attribute_names.grep(SENSITIVE_ATTRIBUTE)).uniq
       end
 
+      # The actor's role, read once from "owner", "agent:<model>" or "client:<name>".
+      def owner? = @role == "owner"
+      def agent? = @role == "agent"
+      def client? = @role == "client"
+
       def require_owner!
-        raise Rejected, "This action requires the owner." unless @actor == "owner"
+        raise Rejected, "This action requires the owner." unless owner?
       end
 
       def require_owner_or_client!
@@ -74,7 +80,7 @@ module Ops
 
       # Integrations act for the owner with the scopes the owner granted them.
       def owner_or_client?
-        @actor == "owner" || @actor.start_with?("client:")
+        owner? || client?
       end
 
       def save(record, reverts_event: nil)

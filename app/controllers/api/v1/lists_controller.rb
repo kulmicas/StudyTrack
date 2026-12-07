@@ -18,35 +18,32 @@ module Api
       def create
         fields = list_fields(body_fields(FIELDS.merge(course_id: :integer)))
         require_fields!(fields, :course_id, :name)
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           list = Ops::UpsertList.call(actor: integration_actor, merge_items: true, **fields)
-          [ 201, write_response("list", list_data(list.reload)) ]
+          [ 201, write_response("list", list_data(list)) ]
         end
       end
 
       def update
-        cursor = expected_event_id or return
+        cursor = expected_event_id
         fields = list_fields(body_fields(FIELDS))
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           list = List.active.find(path_id)
-          check_expected_event!(cursor, [ "List", list.id ])
+          check_expected_event!(cursor, list)
           list = Ops::UpsertList.call(actor: integration_actor, course_id: list.course_id, list_id: list.id,
             merge_items: true, **fields)
-          [ 200, write_response("list", list_data(list.reload)) ]
+          [ 200, write_response("list", list_data(list)) ]
         end
       end
 
       def destroy
-        cursor = expected_event_id or return
-        key = idempotency_key or return
+        cursor = expected_event_id
 
-        idempotent_write(key) do
+        idempotent_write do
           list = List.active.find(path_id)
-          check_expected_event!(cursor, [ "List", list.id ])
+          check_expected_event!(cursor, list)
           Ops::ArchiveList.call(actor: integration_actor, list_id: list.id)
           [ 200, write_response("archived", { "type" => "list", "id" => list.id }) ]
         end

@@ -14,22 +14,20 @@ module Api
       def create
         fields = body_fields(FIELDS.merge(course_id: :integer))
         require_fields!(fields, :course_id, :title, :due_on)
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           commitment = Ops::UpsertCommitment.call(actor: integration_actor, **fields)
           [ 201, write_response("commitment", commitment_data(commitment)) ]
         end
       end
 
       def update
-        cursor = expected_event_id or return
+        cursor = expected_event_id
         fields = body_fields(FIELDS)
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           commitment = Commitment.find(path_id)
-          check_expected_event!(cursor, [ "Commitment", commitment.id ])
+          check_expected_event!(cursor, commitment)
           commitment = Ops::UpsertCommitment.call(actor: integration_actor, course_id: commitment.course_id,
             commitment_id: commitment.id, title: commitment.title, due_on: commitment.due_on, **fields)
           [ 200, write_response("commitment", commitment_data(commitment)) ]
@@ -37,12 +35,11 @@ module Api
       end
 
       def destroy
-        cursor = expected_event_id or return
-        key = idempotency_key or return
+        cursor = expected_event_id
 
-        idempotent_write(key) do
+        idempotent_write do
           commitment = Commitment.find(path_id)
-          check_expected_event!(cursor, [ "Commitment", commitment.id ])
+          check_expected_event!(cursor, commitment)
           Ops::DeleteCommitment.call(actor: integration_actor, commitment_id: commitment.id)
           [ 200, write_response("deleted", { "type" => "commitment", "id" => commitment.id }) ]
         end

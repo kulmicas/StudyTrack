@@ -102,7 +102,7 @@ module Ops
           raise Rejected, "Choose open items. An item already planned for a later day must be cleared from that plan first."
         end
 
-        if @actor.start_with?("agent:") && items.any? { |item| !item.sourced? }
+        if agent? && items.any? { |item| !item.sourced? }
           raise Rejected, "The assistant can only select sourced items."
         end
 

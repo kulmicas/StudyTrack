@@ -12,13 +12,12 @@ module Api
       before_action -> { require_scope!("check_in:write") }
 
       def update
-        date = path_date or return
-        cursor = expected_event_id or return
-        fields = parse_fields or return
-        key = idempotency_key or return
+        date = path_date
+        cursor = expected_event_id
+        fields = parse_fields
 
-        idempotent_write(key) do
-          check_expected_event!(cursor, [ "CheckIn", CheckIn.for_date(date)&.id ])
+        idempotent_write do
+          check_expected_event!(cursor, CheckIn.for_date(date))
           check_in = Ops::SaveCheckIn.call(actor: integration_actor, study_date: date, **fields)
           [ 200, write_response("check_in", check_in_data(check_in)) ]
         end
@@ -32,9 +31,7 @@ module Api
             (body["obstacles"].nil? || body["obstacles"].is_a?(Array) && body["obstacles"].all?(String)) &&
             %w[how_it_went tomorrow_load tomorrow_focus notes_for_tomorrow].all? { |name| body[name].nil? || body[name].is_a?(String) }
           unless valid
-            render_error("invalid_request", "Send only #{FIELDS.keys.join(', ')} and expected_event_id, with the documented types.",
-              status: :bad_request)
-            return
+            raise InvalidField, "Send only #{FIELDS.keys.join(', ')} and expected_event_id, with the documented types."
           end
 
           body.to_h { |name, value| [ FIELDS.fetch(name), value ] }

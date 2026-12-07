@@ -93,21 +93,21 @@ module Api
           value = request.request_parameters["expected_event_id"]
           return value if value.is_a?(Integer) && value.between?(0, 2**63 - 1)
 
-          render_error("invalid_request", "expected_event_id must be the event_id from your latest context.",
-            status: :bad_request)
-          nil
+          raise InvalidField, "expected_event_id must be the event_id from your latest context."
         end
 
         # Inside the write transaction: reject when any of the given records changed after the
-        # client's cursor, or when the cursor is ahead of this server.
-        def check_expected_event!(cursor, *entities)
+        # client's cursor, or when the cursor is ahead of this server. Records not saved yet (or nil)
+        # have no history to conflict with.
+        def check_expected_event!(cursor, *records)
           latest = Event.maximum(:id) || 0
           if cursor > latest
             raise StaleContext.new("stale_cursor", "expected_event_id is ahead of this server. Fetch fresh context.")
           end
 
-          changed = entities.any? do |type, id|
-            id && Event.where(entity_type: type, entity_id: id).where(id: (cursor + 1)..).exists?
+          saved = records.compact.select(&:persisted?)
+          changed = saved.group_by { |record| record.class.name }.any? do |type, group|
+            Event.where(entity_type: type, entity_id: group.map(&:id)).where(id: (cursor + 1)..).exists?
           end
           raise StaleContext.new("conflict", "This changed since your context was generated. Fetch fresh context and decide again.") if changed
         end
@@ -116,15 +116,14 @@ module Api
           key = request.headers["Idempotency-Key"].to_s
           return key if key.match?(ApiIdempotencyKey::FORMAT)
 
-          render_error("invalid_request", "Send a unique Idempotency-Key header of 8–128 letters, digits, '_', '-', '.' or ':'.",
-            status: :bad_request)
-          nil
+          raise InvalidField, "Send a unique Idempotency-Key header of 8–128 letters, digits, '_', '-', '.' or ':'."
         end
 
         # Runs the block (which returns [status, body]) and stores its response under the client's
         # Idempotency-Key in the same transaction. A retry with the same key and request replays the
         # stored response without writing again.
-        def idempotent_write(key)
+        def idempotent_write
+          key = idempotency_key
           digest = Digest::SHA256.hexdigest([ request.request_method, request.path, request.request_parameters ].to_json)
           replayed = false
           status, body = ApplicationRecord.transaction do
@@ -158,8 +157,7 @@ module Api
         def path_date
           Date.iso8601(request.path_parameters[:study_date].to_s)
         rescue Date::Error
-          render_error("invalid_request", "Use an ISO 8601 study date (YYYY-MM-DD).", status: :bad_request)
-          nil
+          raise InvalidField, "Use an ISO 8601 study date (YYYY-MM-DD)."
         end
 
         def path_id

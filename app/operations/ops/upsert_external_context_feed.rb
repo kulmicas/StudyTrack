@@ -1,7 +1,7 @@
 module Ops
   class UpsertExternalContextFeed < Command
     def call(name:, content:, ttl_seconds:)
-      raise Rejected, "Only an integration client can push context." unless @actor.start_with?("client:")
+      raise Rejected, "Only an integration client can push context." unless client?
       unless name.is_a?(String) && name.match?(ExternalContextFeed::NAME_FORMAT)
         raise Rejected, "Feed names must start with a lowercase letter or digit and use at most 48 lowercase letters, digits or hyphens."
       end

@@ -6,7 +6,7 @@ module Ops
       transaction do
         gate = Commitment.find(commitment_id)
         item = Item.find(item_id) if item_id
-        if item && @actor.start_with?("agent:") && !item.sourced?
+        if item && agent? && !item.sourced?
           raise Rejected, "The assistant can only link sourced items as evidence."
         end
         if item&.completion_via_commitment?

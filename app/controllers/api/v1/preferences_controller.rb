@@ -7,35 +7,32 @@ module Api
       def create
         fields = body_fields(label: :string)
         require_fields!(fields, :label)
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           preference = Ops::UpsertPreference.call(actor: integration_actor, label: fields[:label])
           [ 201, write_response("preference", preference_data(preference)) ]
         end
       end
 
       def update
-        cursor = expected_event_id or return
+        cursor = expected_event_id
         fields = body_fields(label: :string)
         require_fields!(fields, :label)
-        key = idempotency_key or return
 
-        idempotent_write(key) do
+        idempotent_write do
           preference = StudyPreference.active.find(path_id)
-          check_expected_event!(cursor, [ "StudyPreference", preference.id ])
+          check_expected_event!(cursor, preference)
           preference = Ops::UpsertPreference.call(actor: integration_actor, preference_id: preference.id, label: fields[:label])
           [ 200, write_response("preference", preference_data(preference)) ]
         end
       end
 
       def destroy
-        cursor = expected_event_id or return
-        key = idempotency_key or return
+        cursor = expected_event_id
 
-        idempotent_write(key) do
+        idempotent_write do
           preference = StudyPreference.active.find(path_id)
-          check_expected_event!(cursor, [ "StudyPreference", preference.id ])
+          check_expected_event!(cursor, preference)
           Ops::RemovePreference.call(actor: integration_actor, preference_id: preference.id)
           [ 200, write_response("removed", { "type" => "preference", "id" => preference.id }) ]
         end
