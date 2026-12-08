@@ -1,9 +1,11 @@
 module Api
   module V1
     # Record what happened to a commitment (met, missed or dropped; eligibility gates included) and
-    # tick off coursework: one item, or several labels in a list at once.
+    # tick off coursework: one item, or several labels in a list at once. Ticking off needs only
+    # items:write (a widget's checkbox); commitment:write covers it too.
     class OutcomesController < BaseController
-      before_action -> { require_scope!("commitment:write") }
+      before_action -> { require_scope!("commitment:write") }, only: :commitment
+      before_action -> { require_scope!("items:write", "commitment:write") }, except: :commitment
 
       def commitment
         cursor = expected_event_id

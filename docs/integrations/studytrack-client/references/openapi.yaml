@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: StudyTrack Integration API
-  version: 1.2.0
+  version: 1.3.0
   description: |
     Private, single-owner API for study state, a rich agent context brief, timers, event updates,
     expiring external context, and audited writes that let a personal agent do what the owner does:
@@ -119,6 +119,8 @@ paths:
       operationId: startTimer
       summary: Start a timer for an active course
       x-required-scope: timer
+      parameters:
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -132,6 +134,9 @@ paths:
       responses:
         '201':
           description: Running timer. The server sets started_at and ended_at is null.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
           content:
             application/json:
               schema:
@@ -151,6 +156,8 @@ paths:
       operationId: stopTimer
       summary: Stop the specified running timer
       x-required-scope: timer
+      parameters:
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -164,6 +171,9 @@ paths:
       responses:
         '200':
           description: Completed timer with the server's ended_at timestamp.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
           content:
             application/json:
               schema:
@@ -196,6 +206,7 @@ paths:
             line with a JSON object. A blank line ends the frame. The stream
             starts with a comment and retry directive suggesting 2000 ms. It sends
             keepalive comments while idle and closes after about 25 seconds.
+            Each token can hold one stream, and two tokens can stream at once.
             Reconnect with the latest id. Up to 100 missed events replay in
             ascending ID order. A backlog over 100 or a cursor ahead of the
             server produces a reset frame with the current tail. On reset,
@@ -230,7 +241,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '503':
-          description: Setup is required or the event stream is busy.
+          description: Setup is required, this token already has a stream open, or two other tokens are streaming (stream_busy).
           headers:
             Retry-After:
               description: Delay in seconds, sent when the stream is busy.
@@ -478,7 +489,7 @@ paths:
       operationId: setItemCompletion
       summary: Tick off a coursework item or clear its completion
       description: Completing keeps an existing completion date. An item completed through its commitment records the commitment's outcome instead.
-      x-required-scope: commitment:write
+      x-required-scope: items:write or commitment:write
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -524,7 +535,7 @@ paths:
       operationId: setListCompletion
       summary: Tick off or reopen several items of one list by label
       description: "For bulk updates such as \"I've done weeks 1–6\". Labels that don't match an item are rejected. done_on null reopens the items."
-      x-required-scope: commitment:write
+      x-required-scope: items:write or commitment:write
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1251,6 +1262,14 @@ components:
       schema:
         type: string
         pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$'
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional for timers. With a key, a retry after a timeout replays the first response instead of failing because the timer already started or stopped. Same format and 24-hour window as IdempotencyKey.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$'
   headers:
     IdempotentReplayed:
       description: Present and true when the response is a replay of an earlier request with the same Idempotency-Key.
@@ -1261,7 +1280,7 @@ components:
     integrationToken:
       type: http
       scheme: bearer
-      description: Create a scoped StudyTrack integration token in Settings. Send it in the Authorization header. Each operation lists its required scope in x-required-scope; any means every valid token.
+      description: Create a scoped StudyTrack integration token in Settings. Send it in the Authorization header. Each operation lists its required scope in x-required-scope; any means every valid token, and A or B means either one.
   responses:
     BadRequest:
       description: Malformed JSON, an invalid field, query parameter or Last-Event-ID, or a missing Idempotency-Key or expected_event_id.
@@ -1341,8 +1360,11 @@ components:
       format: date-time
     StudyState:
       type: object
-      required: [study_date, day_state, rollover_at, courses, running_timer, event_id]
+      required: [server_now, study_date, day_state, rollover_at, courses, running_timer, event_id]
       properties:
+        server_now:
+          description: The server's clock at the snapshot, in microseconds. Clients measure elapsed time against it, not their own clock.
+          $ref: '#/components/schemas/Timestamp'
         study_date:
           type: string
           format: date
@@ -1366,17 +1388,31 @@ components:
           $ref: '#/components/schemas/EventCursor'
     CourseState:
       type: object
-      required: [id, name, planned_minutes, recorded_minutes]
+      required: [id, name, color, archived, planned_minutes, recorded_minutes, recorded_seconds]
       properties:
         id:
           $ref: '#/components/schemas/Id'
         name:
           type: string
+        color:
+          description: |
+            The palette colour StudyTrack shows for the course today, as hex: one of eight slots, never
+            repeated among active courses until there are more than eight. It can differ from the colour
+            stored on the course, which is the owner's preference the slot is matched to.
+          type: string
+          pattern: '^#[0-9a-f]{6}$'
+        archived:
+          description: Archived courses appear only with an allocation, activity or a running timer today. Don't offer them for a new timer.
+          type: boolean
         planned_minutes:
           type: integer
           minimum: 0
         recorded_minutes:
           description: Elapsed study minutes through the snapshot, including any running time. Intervals are clipped to the study day and elapsed time is summed before rounding down.
+          type: integer
+          minimum: 0
+        recorded_seconds:
+          description: The same total in whole seconds, for a client that counts the running course up live from server_now.
           type: integer
           minimum: 0
     RunningTimer:

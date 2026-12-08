@@ -2,7 +2,7 @@
 # A course stores the owner's chosen hex colour; each active course gets the nearest free slot to
 # that colour (by id order), so colours stay close to the owner's choice and never repeat until
 # more than eight courses exist. The hex values mirror the theme tokens in
-# app/assets/tailwind/application.css and are used only for matching, never rendered.
+# app/assets/tailwind/application.css. The views render the token classes; the API reports the hex.
 class CoursePalette
   SLOTS = { 1 => "#e85d6a", 2 => "#19a7ce", 3 => "#4664d9", 4 => "#f4c95d",
             5 => "#8b6fd8", 6 => "#2fb37f", 7 => "#f2884b", 8 => "#d864a9" }.freeze
@@ -36,6 +36,8 @@ class CoursePalette
     @slots.fetch(id) { 1 + (id.to_i % SLOTS.size) }
   end
 
+  # The slot's fill colour as hex: the colour Today shows for the course (for API clients).
+  def color(course) = SLOTS.fetch(slot(course))
   def fill(course) = "bg-course-#{slot(course)}"
   def soft(course) = "bg-course-#{slot(course)}-soft"
   def ink(course) = "text-course-#{slot(course)}-ink"

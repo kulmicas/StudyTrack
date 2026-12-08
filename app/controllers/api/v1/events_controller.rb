@@ -6,17 +6,20 @@ module Api
       MAX_REPLAY = 100
       STREAM_DURATION = 25
       POLL_INTERVAL = 1
-      # Puma defaults to three request threads. Leave room for writes and state requests.
-      STREAM_SLOT = Mutex.new
+      # Each stream holds a Puma thread (five by default) for up to STREAM_DURATION. Two streams, one
+      # per token, so a widget and a personal agent can both listen and three threads stay free.
+      MAX_STREAMS = 2
+      STREAMS = Set.new
+      STREAMS_LOCK = Mutex.new
 
       before_action -> { require_scope!("read") }
 
       def show
         cursor = parse_cursor
         return if performed?
-        unless STREAM_SLOT.try_lock
+        if (busy = claim_stream)
           response.headers["Retry-After"] = "2"
-          return render_error("stream_busy", "The event stream is busy.", status: :service_unavailable)
+          return render_error("stream_busy", busy, status: :service_unavailable)
         end
 
         begin
@@ -25,11 +28,25 @@ module Api
           # A client may close the connection at any time.
         ensure
           response.stream.close if response.committed?
-          STREAM_SLOT.unlock
+          STREAMS_LOCK.synchronize { STREAMS.delete(@integration_token.id) }
         end
       end
 
       private
+        # Reserves this token's stream. Returns why it can't, or nil once reserved.
+        def claim_stream
+          STREAMS_LOCK.synchronize do
+            if STREAMS.include?(@integration_token.id)
+              "This token already has an open event stream. Reconnect after it closes."
+            elsif STREAMS.size >= MAX_STREAMS
+              "The event stream is busy."
+            else
+              STREAMS.add(@integration_token.id)
+              nil
+            end
+          end
+        end
+
         def parse_cursor
           value = request.headers["Last-Event-ID"]
           return if value.nil? || value.empty?

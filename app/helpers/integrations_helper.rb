@@ -8,6 +8,7 @@ module IntegrationsHelper
     "read" => "Read study activity and context",
     "context:write" => "Send context feeds",
     "timer" => "Start and stop study timers",
+    "items:write" => "Tick off coursework items",
     "plan:write" => "Change day plans",
     "check_in:write" => "Record evening check-ins",
     "commitment:write" => "Record deadline outcomes and tick off coursework",

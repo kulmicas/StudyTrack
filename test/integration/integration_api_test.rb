@@ -53,16 +53,33 @@ class IntegrationApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     state = response.parsed_body
     assert_schema_fields "StudyState", state
+    assert_equal (rollover + 125).iso8601(6), state.fetch("server_now")
     assert_equal date.iso8601, state.fetch("study_date")
     assert_equal "provisional", state.fetch("day_state")
     assert_equal (rollover + 1.day).iso8601, state.fetch("rollover_at")
-    assert_equal [ { "id" => @course.id, "name" => "Calculus", "planned_minutes" => 45, "recorded_minutes" => 1 } ],
-      state.fetch("courses")
+    assert_equal [ { "id" => @course.id, "name" => "Calculus", "color" => CoursePalette.new.color(@course), "archived" => false,
+      "planned_minutes" => 45, "recorded_minutes" => 1, "recorded_seconds" => 75 } ], state.fetch("courses")
     assert_schema_fields "CourseState", state.fetch("courses").sole
     assert_schema_fields "RunningTimer", state.fetch("running_timer")
     assert_equal({ "id" => running.id, "course_id" => @course.id, "started_at" => running.started_at.utc.iso8601(6) },
       state.fetch("running_timer"))
     assert_equal Event.maximum(:id), state.fetch("event_id")
+  end
+
+  test "state reports the palette colour Today shows and marks archived courses" do
+    Course.create!(name: "Biology", color: CoursePalette::SLOTS.fetch(5))
+    archived = Course.create!(name: "Old seminar", color: "#000000", archived_at: Time.current)
+    StudySession.create!(course: archived, source: :manual, started_at: 2.minutes.ago, ended_at: 1.minute.ago)
+
+    get "/api/v1/state", headers: @read_headers
+    assert_response :ok
+    courses = response.parsed_body.fetch("courses").index_by { |course| course.fetch("name") }
+    palette = CoursePalette.new
+    assert_equal palette.color(@course), courses.fetch("Calculus").fetch("color")
+    assert_equal CoursePalette::SLOTS.fetch(5), courses.fetch("Biology").fetch("color")
+    assert_equal palette.color(archived), courses.fetch("Old seminar").fetch("color")
+    assert_equal [ false, false, true ], courses.values_at("Calculus", "Biology", "Old seminar").map { |course| course.fetch("archived") }
+    refute_equal courses.fetch("Calculus").fetch("color"), courses.fetch("Biology").fetch("color")
   end
 
   test "timer mutations are audited as the token name and use server time" do
@@ -101,6 +118,31 @@ class IntegrationApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a timer write with an Idempotency-Key replays on retry instead of failing" do
+    start = -> { post "/api/v1/timer/start", params: { course_id: @course.id }, headers: @timer_headers.merge("Idempotency-Key" => "bar-start-1"), as: :json }
+    start.call
+    assert_response :created
+    first = response.parsed_body
+    assert_no_difference -> { Event.count } do
+      start.call
+      assert_response :created
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+      assert_equal first, response.parsed_body
+    end
+
+    stop = -> { post "/api/v1/timer/stop", params: { session_id: first.fetch("id") }, headers: @timer_headers.merge("Idempotency-Key" => "bar-stop-1"), as: :json }
+    stop.call
+    assert_response :ok
+    assert_no_difference -> { Event.count } do
+      stop.call
+      assert_response :ok
+      assert_equal "true", response.headers["Idempotent-Replayed"]
+    end
+
+    post "/api/v1/timer/stop", params: { session_id: first.fetch("id") }, headers: @timer_headers.merge("Idempotency-Key" => "bar"), as: :json
+    assert_response :bad_request
+  end
+
   test "events validate resume cursors" do
     get "/api/v1/events", headers: @read_headers.merge("Last-Event-ID" => "not-a-cursor")
     assert_response :bad_request
@@ -137,6 +179,32 @@ class IntegrationApiTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "id: #{Event.maximum(:id)}"
       refute_includes response.body, "event: change"
     end
+  end
+
+  test "each token gets its own event stream, and two tokens can stream at once" do
+    streams = Api::V1::EventsController::STREAMS
+    widget = IntegrationToken.find_by!(name: "widget").id
+    muse_headers = token_headers("muse", [ "read" ])
+    streams.add(widget)
+
+    get "/api/v1/events", headers: @read_headers
+    assert_response :service_unavailable
+    assert_equal "2", response.headers["Retry-After"]
+    assert_equal "stream_busy", response.parsed_body.dig("error", "code")
+    assert_match "already has an open event stream", response.parsed_body.dig("error", "message")
+
+    stub_const(Api::V1::EventsController, :STREAM_DURATION, 0) do
+      get "/api/v1/events", headers: muse_headers
+      assert_response :ok
+    end
+    assert_equal Set[widget], streams
+
+    streams.add(0)
+    get "/api/v1/events", headers: muse_headers
+    assert_response :service_unavailable
+    assert_equal "The event stream is busy.", response.parsed_body.dig("error", "message")
+  ensure
+    streams.clear
   end
 
   private

@@ -6,7 +6,8 @@
 #
 default: &default
   adapter: sqlite3
-  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # One connection per Puma thread (config/puma.rb) plus Action Cable's four workers.
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 5).to_i + 4 %>
   timeout: 5000
 
 development:

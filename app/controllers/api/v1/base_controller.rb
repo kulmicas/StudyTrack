@@ -46,10 +46,11 @@ module Api
           render_error("unauthorized", "A valid Bearer token is required.", status: :unauthorized)
         end
 
-        def require_scope!(scope)
-          return if @integration_token.scope?(scope)
+        # Any one of the given scopes is enough.
+        def require_scope!(*scopes)
+          return if scopes.any? { |scope| @integration_token.scope?(scope) }
 
-          render_error("insufficient_scope", "This request requires the #{scope} scope.", status: :forbidden)
+          render_error("insufficient_scope", "This request requires the #{scopes.join(' or ')} scope.", status: :forbidden)
         end
 
         def setup_required

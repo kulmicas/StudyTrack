@@ -23,6 +23,7 @@ Your StudyTrack serves this guide at `GET /api/v1/agent/guide.md` and the [OpenA
 | `read` | Read `agent/context`, `agent/context.md`, `state` and the `events` stream |
 | `context:write` | Publish short, expiring context feeds for StudyTrack's own assistant |
 | `timer` | Start and stop the study timer |
+| `items:write` | Tick off coursework, one item or many (for widgets; `commitment:write` includes it) |
 | `plan:write` | Replace the plan for today or a day up to 14 days ahead |
 | `check_in:write` | Record the owner's evening check-in |
 | `commitment:write` | Record deadline outcomes (met, missed, dropped) and tick off coursework, one item or many |
@@ -91,7 +92,7 @@ Each write returns the result, the new `event_id`, and today's slice. Use that `
 
 ## Timer
 
-With `timer`: `POST /api/v1/timer/start` with `{"course_id": 3}` and `POST /api/v1/timer/stop` with `{"session_id": 17}`. StudyTrack sets the times; you can't backdate. Only one timer runs at a time.
+With `timer`: `POST /api/v1/timer/start` with `{"course_id": 3}` and `POST /api/v1/timer/stop` with `{"session_id": 17}`. StudyTrack sets the times; you can't backdate. Only one timer runs at a time. An `Idempotency-Key` is optional here; send one so a retry after a timeout replays the first answer.
 
 **After a timeout or network error, reconcile before retrying:** read context (or `/api/v1/state`) and check `running_timer`. If the timer you meant to start is running, keep its `id` as the session to stop. If a different course is running, ask the owner. A `422` "A timer is already running" on start, or a stop for a session that isn't running, also means: re-read state rather than retrying blindly. If `data_quality` reports a `stale_timer`, ask the owner whether to stop it; the recorded time can be fixed in StudyTrack.
 
@@ -106,4 +107,4 @@ With `timer`: `POST /api/v1/timer/start` with `{"course_id": 3}` and `POST /api/
 | 409 | `conflict` / `stale_cursor` | Refresh context, re-check with the owner if needed, retry with a new key and the new `event_id`. |
 | 409 | `duplicate` | That deadline already exists. Update the returned `commitment_id` instead. |
 | 422 | `rejected`, `idempotency_key_reused`, `invalid_context_feed` | StudyTrack's rules refused it. Relay the message; don't work around it. |
-| 503 | `setup_required` / `stream_busy` | Setup isn't finished, or another client holds the event stream (honor `Retry-After`, poll context instead). |
+| 503 | `setup_required` / `stream_busy` | Setup isn't finished, or your token already has a stream open, or two other clients are streaming (honor `Retry-After`, poll context instead). |

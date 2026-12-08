@@ -1,7 +1,7 @@
 class IntegrationToken < ApplicationRecord
-  SCOPES = %w[read timer context:write plan:write check_in:write commitment:write coursework:write preferences:write].freeze
+  SCOPES = %w[read timer items:write context:write plan:write check_in:write commitment:write coursework:write preferences:write].freeze
   # Writes that change the owner's study record. Each one is chosen when a token is created.
-  WRITE_SCOPES = %w[plan:write check_in:write commitment:write coursework:write preferences:write].freeze
+  WRITE_SCOPES = %w[items:write plan:write check_in:write commitment:write coursework:write preferences:write].freeze
   LAST_USED_PRECISION = 1.minute
   NAME_PATTERN = /\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\z/
   TOKEN_PATTERN = /\Ast_[a-zA-Z0-9_-]{43}\z/

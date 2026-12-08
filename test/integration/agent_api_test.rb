@@ -368,6 +368,33 @@ class AgentApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "items:write ticks off coursework but can't record deadline outcomes" do
+    course = Course.create!(name: "Calculus", color: "#123456")
+    task = Commitment.create!(course:, title: "Problem set 3", due_on: Date.new(2026, 12, 9))
+    list = List.create!(course:, name: "Exercises")
+    item = Item.create!(list:, label: "Exercise 4.1", source: "material", source_ref: "Chapter 4")
+    Item.create!(list:, label: "Exercise 4.2", source: "material", source_ref: "Chapter 4")
+    ticker = token_headers("menubar", %w[read items:write])
+
+    travel_to(ROLLOVER + 1.hour) do
+      put "/api/v1/items/#{item.id}/completion", params: { done: true, expected_event_id: Event.maximum(:id) },
+        headers: ticker.merge(key("tick-1")), as: :json
+      assert_response :ok
+      assert item.reload.done?
+      assert_equal "client:menubar", Event.order(:id).last.actor
+
+      put "/api/v1/lists/#{list.id}/completion", params: { labels: [ "Exercise 4.2" ], done_on: "2026-12-02",
+        expected_event_id: Event.maximum(:id) }, headers: ticker.merge(key("tick-2")), as: :json
+      assert_response :ok
+
+      put "/api/v1/commitments/#{task.id}/outcome", params: { outcome: "dropped", expected_event_id: Event.maximum(:id) },
+        headers: ticker.merge(key("tick-3")), as: :json
+      assert_response :forbidden
+      assert_equal "This request requires the commitment:write scope.", response.parsed_body.dig("error", "message")
+      assert_nil task.reload.outcome
+    end
+  end
+
   test "token use is recorded at most once a minute without an audit event" do
     token = IntegrationToken.find_by!(name: "muse")
     assert_nil token.last_used_at
