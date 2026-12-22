@@ -4,7 +4,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 ## State (2026-12-22)
 
-**Plans with a purpose (2026-12-22):** a plan now records the deadline each course's time serves, the course that matters most and the work that day chose. `PlanResult` is the one verdict behind Today, the check-in, Review, the assistant and the API (see DECISIONS, "Planning"). The same change fixed four bugs: old deadlines hid upcoming ones, the assistant couldn't see every course's coursework, Today, the check-in and Review disagreed about the same day, and changing the timezone moved past study to other dates. The upgrade adds columns and fills `day_plans.item_ids` from the change log. Backups made before it can't be restored into this version. The new prompts have only been tested with the fake provider: run `SCENARIO=checkin script/agent_eval/run`, which now checks that the evening focus reaches the plan.
+**Plans with a purpose (2026-12-22):** a plan now records the deadline each course's time serves, the course that matters most and the work that day chose. `PlanResult` is the one verdict behind Today, the check-in, Review, the assistant and the API (see DECISIONS, "Planning"). The same change fixed four bugs: old deadlines hid upcoming ones, the assistant couldn't see every course's coursework, Today, the check-in and Review disagreed about the same day, and changing the timezone moved past study to other dates. The upgrade adds columns and fills `day_plans.item_ids` from the change log. Backups made before it can't be restored into this version. Run live on DeepSeek V4.1 Flash 1214 (2026-12-22): all four scenarios pass, with a check-in median of about 4 seconds. The live runs led to four more fixes: the assistant is now told the weekday of each date (it had planned a saved day off), the deadline named at check-in can't be swapped for a nearer one, replies can't lose their explanation to a last “Saved”, and spend estimates cover models newer than RubyLLM's registry. Coursework that isn't linked to a deadline can still be chosen under the wrong one, because StudyTrack can't tell which deadline it belongs to.
 
 **Integrations:** Settings issues one-time, scoped, revocable client tokens. The v1 API provides study-day state, timer start/stop, a resumable metadata-only SSE stream and expiring external context feeds. The owner can inspect feed text in Settings. Restore clears tokens. See the [client skill](integrations/studytrack-client/SKILL.md) and [OpenAPI contract](integrations/studytrack-client/references/openapi.yaml).
 
@@ -14,7 +14,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 **Integration smoke test:** Over private HTTPS, a read token issued in Settings could read the study-day state. After revocation, the same token returned HTTP 401.
 
-**Verification:** 310 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
+**Verification:** 312 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
 
 **The core loop works end to end in Rails:** 2-step setup (study day + verified provider key) leading into agent-led course setup (`/onboarding`), Today, the timer, the check-in turning into a chat, Re-plan today, What now?, the course pages with syllabus import, Review, Settings, backup and restore.
 
@@ -55,12 +55,11 @@ Tool descriptions now explain `replan_day`'s patch semantics and the commitment 
 
 ## Next, in order
 
-1. **Fix two observed planner misses.** The seven-turn DeepSeek V4 Flash check-in evaluation applied one of two exact corrections and had a 10.93s median latency. It kept 30 minutes for an excluded course and scheduled 330 minutes on a saved Sunday off. Supply the target weekday from StudyDay and disambiguate “no other courses” in the budget-patching prompt. Re-run the scenarios to verify both.
-2. **Try the release on a phone** over Tailscale. Exercise first-run setup on an empty development instance, then check onboarding, timer start/stop, and chat reconnect after switching apps.
-3. **Connect the owner's Muse** with the default (full) scopes, check the setup prompt and a week of context, then try it as a proxy: forward a course page and see the deadlines land without duplicates. Agents on the tailnet are trusted (see DECISIONS), so the Muse may also use the web pages and Ask StudyTrack.
-4. **Evaluate planning quality** with `SCENARIO=checkin script/agent_eval/run`. The expanded harness checks stated totals, corrections, competing deadlines, Sunday preferences and late check-ins. Review per-model failures and latency before recommending a model.
-5. **Dogfood a real week** when Mico chooses to try the Rails app. Log agent misses and gaps in the daily loop.
-6. **Decide** whether to separate retrospective context from check-in planning. (Undo all now reverts every change from one reply.)
+1. **Try the release on a phone** over Tailscale. Exercise first-run setup on an empty development instance, then check onboarding, timer start/stop, and chat reconnect after switching apps.
+2. **Connect the owner's Muse** with the default (full) scopes, check the setup prompt and a week of context, then try it as a proxy: forward a course page and see the deadlines land without duplicates. Agents on the tailnet are trusted (see DECISIONS), so the Muse may also use the web pages and Ask StudyTrack.
+3. **Evaluate planning quality** with `SCENARIO=checkin script/agent_eval/run`. The expanded harness checks stated totals, corrections, competing deadlines, Sunday preferences and late check-ins. Review per-model failures and latency before recommending a model.
+4. **Dogfood a real week** when Mico chooses to try the Rails app. Log agent misses and gaps in the daily loop.
+5. **Decide** whether to separate retrospective context from check-in planning. (Undo all now reverts every change from one reply.)
 
 ## Known rough edges
 

@@ -13,7 +13,7 @@ module Agent
       "openrouter" => %w[
         anthropic/claude-sonnet-5.5
         anthropic/claude-haiku-5.5
-        deepseek/deepseek-v4-flash
+        deepseek/deepseek-v4.1-flash-1214
         z-ai/glm-5.3
         google/gemini-3.8-flash
         openai/gpt-6.1-terra
@@ -68,6 +68,10 @@ module Agent
       return nil if provider.blank? || model_id.blank?
 
       entry = metadata_for(provider, model_id)
+      # Models newer than the built-in registry have no rates there; OpenRouter publishes them.
+      if provider == "openrouter" && entry&.input_per_million.nil?
+        entry = fetch_live_cached(provider, api_key: nil, refresh: false)&.fetch(model_id, nil)
+      end
       return nil unless entry&.input_per_million && entry&.output_per_million
 
       {

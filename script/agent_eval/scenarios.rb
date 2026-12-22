@@ -54,7 +54,7 @@ class AgentEvaluation
       algebra = Course.find_by!(name: "Linear Algebra")
       follow_up(turn, "exact total and course correction", date:, message: "Actually make tomorrow just 60 minutes of Linear Algebra, nothing else.")
       print_plan(date + 1)
-      corrected(Allocation.where(study_date: date + 1).pluck(:course_id, :minutes) == [ [ algebra.id, 60 ] ],
+      corrected(Allocation.where(study_date: date + 1, minutes: 1..).pluck(:course_id, :minutes) == [ [ algebra.id, 60 ] ],
         "The corrected plan is exactly 60 minutes of Linear Algebra.")
 
       travel_to(@base_time + 2.days)
@@ -70,7 +70,7 @@ class AgentEvaluation
       follow_up(turn, "course budgets only", date:,
         message: "Make the budgets 45 minutes for Linear Algebra and 30 minutes for Organic Chemistry. Keep the same coursework and no other courses.")
       print_plan(date + 1)
-      budgets = Allocation.where(study_date: date + 1).pluck(:course_id, :minutes).to_h
+      budgets = Allocation.where(study_date: date + 1, minutes: 1..).pluck(:course_id, :minutes).to_h
       corrected(budgets == { algebra.id => 45, chemistry.id => 30 } &&
         DayPlan.for_date(date + 1).selection.fetch("item_ids") == original_items,
         "The second correction sets both stated budgets and keeps selected coursework.")
@@ -88,10 +88,15 @@ class AgentEvaluation
         tomorrow_focus: "commitment:#{algebra_deadline.id}",
         notes_for_tomorrow: "I'd like to make progress on the matrices worksheet and spectroscopy analysis. Use your judgment on time.")
       print_plan(date + 1)
-      budgets = Allocation.where(study_date: date + 1).pluck(:course_id, :minutes).to_h
+      budgets = Allocation.where(study_date: date + 1, minutes: 1..).pluck(:course_id, :minutes).to_h
       check(budgets.fetch(algebra.id, 0) >= budgets.fetch(chemistry.id, 0) && budgets.fetch(chemistry.id, 0).positive?,
         "Both deadlines get time and the owner's selected focus gets at least as much.")
+      check([ algebra, chemistry ].all? { |course| turn.reply.include?(course.name) }, "The reply explains the plan it saved.")
       check(DayPlan.for_date(date + 1).priority_course_id == algebra.id, "The selected focus is what matters most in the plan.")
+      check(Allocation.find_by(study_date: date + 1, course: algebra)&.commitment_id == algebra_deadline.id,
+        "The focus course's time is for the deadline the owner named.")
+      check(DayPlan.for_date(date + 1).items.none? { |item| item.list.course_id == algebra.id && ![ nil, algebra_deadline.id ].include?(item.commitment_id) },
+        "No work for another deadline is chosen in the focus course.")
       turn
     end
 
@@ -244,6 +249,6 @@ class AgentEvaluation
     end
 end
 
-model = ENV.fetch("MODEL", "deepseek/deepseek-v4-flash")
+model = ENV.fetch("MODEL", "deepseek/deepseek-v4.1-flash-1214")
 key = File.read(File.expand_path("~/.config/studytrack/openrouter.key")).strip
 exit AgentEvaluation.new(model:, key:).call(ENV.fetch("SCENARIO", "all"))

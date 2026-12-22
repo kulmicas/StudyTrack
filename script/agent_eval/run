@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Evaluate the agent with the cheap OpenRouter key in ~/.config/studytrack/openrouter.key.
 #
-#   script/agent_eval/run                                  DeepSeek Flash and GLM 5.3
-#   script/agent_eval/run z-ai/glm-5.3                     one model
+#   script/agent_eval/run                                  DeepSeek V4.1 Flash 1214
+#   script/agent_eval/run z-ai/glm-5.3                     another model, or several
 #   SCENARIO=setup script/agent_eval/run                   checkin | replan | setup | onboarding | all
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,7 +15,7 @@ esac
 [ -r ~/.config/studytrack/openrouter.key ] || { echo "Missing ~/.config/studytrack/openrouter.key" >&2; exit 1; }
 
 models=("$@")
-[ ${#models[@]} -gt 0 ] || models=(deepseek/deepseek-v4-flash z-ai/glm-5.3)
+[ ${#models[@]} -gt 0 ] || models=(deepseek/deepseek-v4.1-flash-1214)
 mkdir -p tmp/agent_eval
 run_dir=$(mktemp -d "$PWD/tmp/agent_eval/run.XXXXXXXX")
 pids=()

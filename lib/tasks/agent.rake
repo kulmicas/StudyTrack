@@ -10,7 +10,7 @@ namespace :agent do
     owner = User.create!(id: 1, timezone: "Etc/UTC", password: SecureRandom.hex(16))
     course = Ops::UpsertCourse.call(actor: "owner", name: "Smoke course", color: "#638278")
     turn = AgentConversation.create!(user: owner).agent_turns.create!(status: :running, started_at: Time.current,
-      message: "Coursework smoke test", provider: "openrouter", model: "deepseek/deepseek-v4-flash")
+      message: "Coursework smoke test", provider: "openrouter", model: "deepseek/deepseek-v4.1-flash-1214")
     tool = Agent::Tools.new(turn) { }.adapters.find { |adapter| adapter.name == "upsert_list" }
     chat = Agent::Provider.chat(provider: turn.provider, model: turn.model, key: key)
     chat.with_tools(tool).with_tool_options(choice: :required, calls: 1).with_max_output_tokens(128)
@@ -49,7 +49,7 @@ namespace :agent do
     ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
     ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/schema.rb") }
     owner = User.create!(id: 1, timezone: "Etc/UTC", rollover_hour: 4, password: SecureRandom.hex(16),
-      ai_provider: "openrouter", ai_model: "deepseek/deepseek-v4-flash", ai_api_key: key)
+      ai_provider: "openrouter", ai_model: "deepseek/deepseek-v4.1-flash-1214", ai_api_key: key)
     today = StudyDay.new(owner).date_at
     math = Ops::UpsertCourse.call(actor: "owner", name: "Linear Algebra", color: "#5b6fd6")
     econ = Ops::UpsertCourse.call(actor: "owner", name: "Macroeconomics", color: "#e0803c")

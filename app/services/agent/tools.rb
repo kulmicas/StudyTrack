@@ -130,6 +130,7 @@ module Agent
       end
       raise ArgumentError unless valid_plan_entries?(entries) && (item_ids.nil? || item_ids.is_a?(Array) && item_ids.size <= 200)
       raise ArgumentError unless matters_most_course_id.in?([ :keep, nil ]) || record_id(matters_most_course_id)
+      keep_named_deadline!(date, entries, item_ids) if check_in_date
       keep_finished_work!(date, entries, item_ids) if replan?
 
       Ops::ReplanDay.call(actor: @turn.actor, study_date: date, entries: entries.map(&:symbolize_keys),
@@ -239,6 +240,23 @@ module Agent
         unless (finished - item_ids).empty?
           raise Ops::Command::Rejected, "Keep finished items selected: #{finished.join(", ")}."
         end
+      end
+
+      # The deadline the owner named at check-in is what its course's time is for. A model tends to swap
+      # in a nearer one, so the first plan is held to the answer; the owner can change it in the chat.
+      # Work for another deadline would let the day count as kept without touching the one they named.
+      def keep_named_deadline!(date, entries, item_ids)
+        deadline = CheckIn.for_date(check_in_date)&.tomorrow_focus_commitment or return
+        entry = entries.map(&:symbolize_keys).find { |row| row[:course_id] == deadline.course_id }
+        return unless entry && entry[:minutes].to_i.positive?
+
+        other_work = Item.where(id: item_ids).joins(:list).where(lists: { course_id: deadline.course_id })
+          .where.not(commitment_id: [ nil, deadline.id ]).where("planned_on IS NOT ?", date).ids
+        return if entry[:commitment_id] == deadline.id && other_work.empty?
+
+        raise Ops::Command::Rejected, "The owner chose “#{deadline.title}” as what matters most. Set commitment_id #{deadline.id} " \
+          "on that course's entry and select only work for it, or none if it has none" \
+          "#{" (leave out #{other_work.join(", ")}, which serve another deadline)" if other_work.any?}. Name any nearer deadline as the trade-off."
       end
 
       # Only the initial review uses the saved answers and their recorded plan revision.

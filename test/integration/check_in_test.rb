@@ -65,6 +65,40 @@ class CheckInTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the deadline named as what matters most can't be swapped for a nearer one" do
+    travel_to(EVENING) do
+      nearer = Ops::UpsertCommitment.call(actor: "owner", course_id: @econ.id, title: "Quiz", due_on: @today + 1)
+      named = Ops::UpsertCommitment.call(actor: "owner", course_id: @econ.id, title: "Essay", due_on: @today + 3)
+      post check_in_agent_chat_path, params: { check_in: { study_date: @today.iso8601, my_rating: "3",
+        tomorrow_load: "medium", tomorrow_focus: "commitment:#{named.id}" } }
+      quiz_work = Ops::UpsertList.call(actor: "owner", course_id: @econ.id, name: "Quiz prep",
+        items: [ { label: "Quiz notes", commitment_id: nearer.id } ]).items.sole
+      plan = ->(deadline, items = []) { [ "replan_day", { study_date: (@today + 1).iso8601, operation_id: "named-deadline", expected_revision: 0,
+        entries: [ { course_id: @econ.id, minutes: 60, commitment_id: deadline.id } ], matters_most_course_id: @econ.id, item_ids: items } ] }
+      run_script([
+        ->(payload) {
+          data = check_in_data(payload)
+          assert_equal @today.iso8601, data["today"]
+          assert_equal({ @today.iso8601 => "Sunday", (@today + 1).iso8601 => "Monday" }, data["weekdays"])
+          tool_calls(plan.call(nearer))
+        },
+        ->(payload) {
+          assert_includes payload.fetch("messages").last.fetch("content"), "commitment_id #{named.id}"
+          tool_calls(plan.call(named, [ quiz_work.id ]))
+        },
+        ->(payload) {
+          assert_includes payload.fetch("messages").last.fetch("content"), "leave out #{quiz_work.id}"
+          tool_calls(plan.call(named), [ "save_check_in", { summary_md: "A quiet day." } ])
+        },
+        ->(_) { text_reply("Tomorrow is for the essay.") }
+      ])
+      assert AgentTurn.sole.completed?, AgentTurn.sole.failure
+      assert_equal named, Allocation.find_by!(study_date: @today + 1, course: @econ).commitment
+      assert_equal @econ, DayPlan.for_date(@today + 1).priority_course
+      assert_empty DayPlan.for_date(@today + 1).items
+    end
+  end
+
   test "submitting turns the form into the check-in conversation, with tomorrow's plan, Undo and follow-ups" do
     travel_to(EVENING) do
       chat_stream = Turbo::StreamsChannel.send(:stream_name_from, [ @owner, :chat ])

@@ -42,6 +42,7 @@ module Agent
       {
         study_date: dates.first,
         next_study_date: dates.last,
+        weekdays: weekdays(*dates),
         courses: courses.first(24).map { |course| course_details(course).merge(recorded_minutes: recent.minutes_for(course)) },
         plans: plan_details(dates),
         more_courses: courses.size > 24,
@@ -70,6 +71,8 @@ module Agent
       {
         study_date: date,
         next_study_date: date + 1,
+        today:,
+        weekdays: weekdays(date, date + 1, today),
         late: date != today,
         tomorrow_revision:,
         local_time: @study_day.timezone.to_local(@now).strftime("%H:%M"),
@@ -163,6 +166,7 @@ module Agent
       {
         study_date: today,
         next_study_date: today + 1,
+        weekdays: weekdays(today, today + 1),
         local_time: @study_day.timezone.to_local(@now).strftime("%H:%M"),
         timezone: @study_day.timezone.name,
         minutes_until_rollover: ((@study_day.boundary(today + 1) - @now) / 60).floor,
@@ -187,6 +191,9 @@ module Agent
     end
 
     private
+      # Named outright: a model that works weekdays out from dates plans on the owner's days off.
+      def weekdays(*dates) = dates.uniq.to_h { |date| [ date.iso8601, date.strftime("%A") ] }
+
       def retrospective_session_notes(activity)
         activity.sessions.select { |session| session.note.present? }.last(SESSION_NOTE_LIMIT).map do |session|
           { course_id: session.course_id, course: session.course.name.truncate(120), note: session.note.truncate(SESSION_NOTE_LENGTH) }
@@ -292,7 +299,7 @@ module Agent
       def course_activity(course)
         recent = activity(today)
         plans = course.allocations.where(study_date: [ today, today + 1 ]).order(:study_date)
-        { study_date: today, next_study_date: today + 1, recorded_minutes: recent.minutes_for(course),
+        { study_date: today, next_study_date: today + 1, weekdays: weekdays(today, today + 1), recorded_minutes: recent.minutes_for(course),
           allocations: plans.map { |plan| allocation_details(plan) }, plans: plan_details([ today, today + 1 ]) }
       end
 

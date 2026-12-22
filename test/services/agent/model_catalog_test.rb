@@ -13,7 +13,6 @@ class Agent::ModelCatalogTest < ActiveSupport::TestCase
     assert result[:models].all? { |m| Agent::Provider.supported?("openrouter", m.id) }
     deepseek = result[:models].find { |m| m.id == "deepseek/deepseek-v4-flash" }
     assert deepseek
-    assert deepseek.suggested
     assert deepseek.context_window.to_i.positive?
     assert deepseek.input_per_million.positive?
     assert deepseek.output_per_million.positive?
@@ -67,8 +66,18 @@ class Agent::ModelCatalogTest < ActiveSupport::TestCase
     assert rates
     assert rates[:input_per_million].positive?
     assert rates[:output_per_million].positive?
+  end
 
-    assert_nil Agent::ModelCatalog.pricing_for("openrouter", "unknown/nonexistent-999")
+  test "pricing_for looks up OpenRouter models newer than the registry" do
+    newer = { "data" => [ { "id" => "acme/brand-new", "name" => "Brand new", "pricing" => { "prompt" => "0.0000005", "completion" => "0.000002" } } ] }
+    stub_singleton(Agent::ModelCatalog, :get_json, ->(_url, headers: {}) { newer }) do
+      assert_equal [ 0.5, 2.0 ], Agent::ModelCatalog.pricing_for("openrouter", "acme/brand-new").values_at(:input_per_million, :output_per_million)
+      assert_nil Agent::ModelCatalog.pricing_for("openrouter", "unknown/nonexistent-999")
+    end
+    Rails.cache.clear
+    stub_singleton(Agent::ModelCatalog, :get_json, ->(*, **) { raise SocketError, "offline" }) do
+      assert_nil Agent::ModelCatalog.pricing_for("openrouter", "acme/brand-new")
+    end
   end
 
   private

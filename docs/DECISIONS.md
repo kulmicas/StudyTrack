@@ -92,5 +92,5 @@ These are the current product decisions, one place per topic. When Mico decides 
 ## Working on StudyTrack
 
 - **Design ownership:** creativity-heavy UI and branding go to Claude or GPT. Weaker models' UI work needs adversarial review and a bug sweep.
-- **Live LLM tests** use only cheap models through OpenRouter (`~/.config/studytrack/openrouter.key`, outside the repo; never commit, print or log it). CI and the test suite use the fake provider.
+- **Live LLM tests** use only cheap models through OpenRouter (`~/.config/studytrack/openrouter.key`, outside the repo; never commit, print or log it). The default is DeepSeek V4.1 Flash 1214 (`deepseek/deepseek-v4.1-flash-1214`). CI and the test suite use the fake provider.
 - **Later, optional and independent of the core:** external connectors (Moodle, Sisu, Anki), native widgets/blockers, and a schedule mode. Integration clients use the v1 contract and skill in `docs/integrations/studytrack-client/`.
