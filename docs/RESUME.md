@@ -14,7 +14,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 **Integration smoke test:** Over private HTTPS, a read token issued in Settings could read the study-day state. After revocation, the same token returned HTTP 401.
 
-**Verification:** 312 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
+**Verification:** 313 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
 
 **The core loop works end to end in Rails:** 2-step setup (study day + verified provider key) leading into agent-led course setup (`/onboarding`), Today, the timer, the check-in turning into a chat, Re-plan today, What now?, the course pages with syllabus import, Review, Settings, backup and restore.
 

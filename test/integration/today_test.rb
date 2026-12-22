@@ -38,6 +38,27 @@ class TodayTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a course a re-plan dropped to 0 leaves today's focus unless it has work or recorded time" do
+    travel_to(@now) do
+      work = Ops::UpsertList.call(actor: "owner", course_id: @physics.id, name: "Labs", items: [ { label: "Lab 1" } ]).items.sole
+      replan = ->(revision, items) { Ops::ReplanDay.call(actor: "owner", study_date: @now.to_date, operation_id: "drop-#{revision}",
+        expected_revision: revision, entries: [ { course_id: @math.id, minutes: 30 }, { course_id: @physics.id, minutes: 0 } ], item_ids: items) }
+      replan.call(0, [])
+      get root_path
+      assert_equal [ "Math" ], css_select(".allocations h3").map { |row| row.text.strip }
+
+      replan.call(1, [ work.id ])
+      get root_path
+      assert_equal %w[Math Physics], css_select(".allocations h3").map { |row| row.text.strip }.sort
+      assert_select ".planned-items", /Lab 1/
+
+      replan.call(2, [])
+      StudySession.create!(course: @physics, started_at: @now - 20.minutes, ended_at: @now - 5.minutes, source: "manual")
+      get root_path
+      assert_select ".allocations > li", /Physics.*studied, not in the plan/m
+    end
+  end
+
   test "timer actions broadcast and the log can be edited or deleted" do
     travel_to(@now) do
       streams = capture_turbo_stream_broadcasts([ @owner, :today ]) do

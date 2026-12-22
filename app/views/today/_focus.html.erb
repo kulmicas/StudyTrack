@@ -1,8 +1,9 @@
 <%# Today's focus: the plan's courses with their items, the one that matters most first. A checkbox
     records completion (item_completion); a course with minutes but no items is "time only". %>
 <% palette = dashboard.palette %>
-<% rows = @allocations.map { |allocation| [ allocation.course, allocation ] } %>
-<% rows += @planned_items.except(*@allocations.map(&:course_id)).values.map { |items| [ items.first.list.course, nil ] } %>
+<% planned = @allocations.select { |allocation| allocation.minutes.positive? || allocation.nudge.present? } # A re-plan drops a course by giving it 0. %>
+<% rows = planned.map { |allocation| [ allocation.course, allocation ] } %>
+<% rows += @planned_items.except(*planned.map(&:course_id)).values.map { |items| [ items.first.list.course, nil ] } %>
 <%# Courses studied today without a plan show their time, with no target. %>
 <% rows += @activity.sessions.map(&:course).uniq(&:id).reject { |course| rows.any? { |row, _| row.id == course.id } }.map { |course| [ course, nil ] } %>
 <% rows = rows.partition { |course, _| dashboard.result.target(course.id)&.matters_most }.flatten(1) %>
