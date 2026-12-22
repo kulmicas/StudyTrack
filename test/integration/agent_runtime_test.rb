@@ -182,6 +182,37 @@ class AgentRuntimeTest < ActionDispatch::IntegrationTest
     assert second.reload.completed?
   end
 
+  test "a long pasted message stays whole for the next turns, and what is cut says so" do
+    paste = "Week plan. " * 1300 + "Final essay due 14 December."
+    submit(paste)
+    run_script([ ->(_) { text_reply("Got it.") } ])
+    submit("When is the essay due?")
+    run_script([ ->(payload) {
+      assert(payload.fetch("messages").any? { |message| message["content"].to_s.include?("Final essay due 14 December.") })
+      text_reply("14 December.")
+    } ])
+    submit(paste)
+    run_script([ ->(_) { text_reply("Same as before.") } ])
+    submit("Thanks")
+    run_script([ ->(payload) {
+      contents = payload.fetch("messages").map { |message| message["content"].to_s }
+      assert_equal 1, contents.count { |content| content.include?("Final essay due 14 December.") }
+      assert_equal 1, contents.count { |content| content.include?(Agent::Runner::HISTORY_CUT) }
+      text_reply("Any time.")
+    } ])
+    assert AgentTurn.last.completed?
+  end
+
+  test "a reply that takes nearly all its allowed time is kept" do
+    turn = submit
+    run_script([ ->(_) {
+      travel (Agent::Runner::WALL_SECONDS - 1).seconds
+      text_reply("Slow but good.")
+    } ])
+    assert turn.reload.completed?
+    assert_equal "Slow but good.", turn.reply
+  end
+
   test "an expired run is replaced and a duplicate job cannot execute a completed turn" do
     turn = submit
     assert_raises(Ops::Command::Rejected) { submit }
@@ -483,8 +514,8 @@ class AgentRuntimeTest < ActionDispatch::IntegrationTest
   end
 
   private
-    def submit
-      Ops::SubmitAgentTurn.call(actor: "owner", owner: @owner, message: "Can you help with my plan?", view_context: { view: "today" })
+    def submit(message = "Can you help with my plan?")
+      Ops::SubmitAgentTurn.call(actor: "owner", owner: @owner, message:, view_context: { view: "today" })
     end
 
     def run_script(script)

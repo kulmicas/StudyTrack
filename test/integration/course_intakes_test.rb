@@ -74,6 +74,31 @@ class CourseIntakesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "importing the same syllabus again adds only what is new" do
+    post intake_course_path(@course), params: { preview_token: preview_token }
+    commitment = Commitment.sole
+    commitment.update!(title: "problem set  4")
+
+    proposal = Agent::CourseIntake::Result.new(
+      commitments: [ { title: "Problem Set 4", due_on: @due, kind: "submission" } ],
+      items: [ { label: "q1–q4", source: "commitment", source_ref: "Complete Q1–Q4", commitment_title: "Problem Set 4" } ])
+    with_stubbed_parser(proposal) { post intake_course_path(@course), params: { intake_text: @source } }
+    assert_select "li", text: /Already in this course/, count: 2
+    assert_select "input[name=preview_token]", count: 0
+    assert_select "p", /there’s nothing to add/
+
+    more = proposal.with(items: proposal.items + [ { label: "Q5", source: "commitment", source_ref: "Complete Q1–Q4",
+      commitment_title: "Problem Set 4" } ], left_out: [ "Problem Set 1: 3 Sep 2026 has already passed." ])
+    with_stubbed_parser(more) { post intake_course_path(@course), params: { intake_text: @source } }
+    assert_select "li", /Problem Set 1: 3 Sep 2026 has already passed/
+    assert_no_difference "Commitment.count" do
+      assert_difference "Item.count", 1 do
+        post intake_course_path(@course), params: { preview_token: css_select("input[name=preview_token]").sole["value"] }
+      end
+    end
+    assert_equal commitment, Item.find_by!(label: "Q5").commitment
+  end
+
   test "unrelated owner events stay ineligible for undo" do
     owner_event = Event.find_by!(entity_type: "Course", entity_id: @course.id, actor: "owner")
     ungrouped_event = Event.create!(actor: "owner", op: "apply_course_intake", entity_type: "Course", entity_id: @course.id)

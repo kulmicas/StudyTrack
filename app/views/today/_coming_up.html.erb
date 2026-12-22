@@ -63,6 +63,7 @@
           <div class="mt-auto flex min-h-9 items-center justify-between gap-2 border-t border-border pt-2.5">
             <% if status %>
               <span class="text-[11px] font-bold <%= commitment.outcome == "met" ? "text-success-ink" : "text-muted-foreground" %>"><%= status %></span>
+              <%= render "commitment_outcomes/undo", commitment: commitment if commitment.outcome %>
             <% else %>
               <span class="text-[11px] font-bold text-muted-foreground"><%= countdown_label(days) %><% if commitment.due_time %> · <%= commitment.due_time %><% end %></span>
               <%= button_to commitment.completion_action, commitment_outcome_path(commitment), method: :patch, params: { outcome: "met" },

@@ -1,6 +1,8 @@
 class AgentTurn < ApplicationRecord
   QUEUE_WINDOW = 10.minutes
-  RUN_WINDOW = 90.seconds
+  # A run gets longer than the runner allows itself, so a slow reply that finishes in time is never
+  # written off. Only a run whose process died reaches this.
+  RUN_WINDOW = (Agent::Runner::WALL_SECONDS + 30).seconds
   MAX_MESSAGE_LENGTH = 16_000
 
   self.filter_attributes += %i[message reply view_context]

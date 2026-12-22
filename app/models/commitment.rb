@@ -25,6 +25,11 @@ class Commitment < ApplicationRecord
 
   scope :upcoming, -> { where(outcome: nil).order(:due_on, :due_time, :id) }
 
+  # The deadline already on record with this title and date, whatever its case or spacing.
+  def self.matching(title:, due_on:)
+    where(due_on:).find { |commitment| commitment.title.squish.casecmp?(title.to_s.squish) }
+  end
+
   def days_left(today = Date.current)
     (due_on - today).to_i
   end

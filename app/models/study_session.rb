@@ -1,4 +1,7 @@
 class StudySession < ApplicationRecord
+  # Past this, a timer was more likely forgotten than studied through.
+  LONG = 4.hours
+
   belongs_to :course
 
   enum :source, { timer: "timer", manual: "manual" }, validate: true
@@ -13,6 +16,10 @@ class StudySession < ApplicationRecord
 
   def running?
     ended_at.nil?
+  end
+
+  def long?
+    (ended_at || Time.current) - started_at >= LONG
   end
 
   private

@@ -32,7 +32,7 @@ class CourseIntakesController < ApplicationController
         return render_error("This excerpt has too many entries. Paste a shorter section and try again.")
       end
 
-      if @proposal.commitments.any? || @proposal.items.any?
+      if new_entries?(@proposal)
         @preview_token = preview_verifier.generate({
           operation_id: SecureRandom.uuid, commitments: @proposal.commitments, items: @proposal.items,
           source_text: @intake_text
@@ -53,6 +53,12 @@ class CourseIntakesController < ApplicationController
       redirect_to course_path(@course), notice: "Syllabus imported.", status: :see_other
     rescue Ops::Command::Rejected => error
       render_error(error.message)
+    end
+
+    def new_entries?(proposal)
+      labels = @course.coursework_labels
+      proposal.commitments.any? { |entry| @course.commitments.matching(title: entry[:title], due_on: entry[:due_on]).nil? } ||
+        proposal.items.any? { |entry| labels.exclude?(Item.comparable_label(entry[:label])) }
     end
 
     def preview_verifier

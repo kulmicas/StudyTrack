@@ -331,7 +331,7 @@ await inViewports([], async (page, run, viewport) => {
     await page.goto(`${BASE}/`)
   }
   const pages = [["plan", "/day_plans/" + await page.$eval("time[data-today-date]", t => t.getAttribute("datetime")) + "/edit"],
-    ["settings", "/settings"], ["session-edit", `/study_sessions/${seeded}/edit`], ["courses", "/courses"], ["course-show", `/courses/${seededCourse}`], ["progress", "/progress"]]
+    ["settings", "/settings"], ["session-edit", `/study_sessions/${seeded}/edit`], ["session-add", "/study_sessions/new"], ["courses", "/courses"], ["course-show", `/courses/${seededCourse}`], ["progress", "/progress"]]
   for (const [name, path] of pages) {
     if (!wanted(name)) continue
     await page.goto(BASE + path)

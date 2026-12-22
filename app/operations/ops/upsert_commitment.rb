@@ -31,15 +31,11 @@ module Ops
     private
       # A re-pasted syllabus must update the existing deadline, not add a second copy of it.
       def reject_duplicate!(course, title, due_on)
-        existing = course.commitments.where(due_on:).find { |commitment| same_title?(commitment.title, title) }
+        existing = course.commitments.matching(title:, due_on:)
         return unless existing
 
         raise Duplicate.new("#{course.name} already has “#{existing.title}” due #{existing.due_on.iso8601} " \
           "(commitment_id #{existing.id}). Update that commitment by ID instead of creating a duplicate.", existing)
-      end
-
-      def same_title?(left, right)
-        left.to_s.squish.casecmp?(right.to_s.squish)
       end
   end
 end

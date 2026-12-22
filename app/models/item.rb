@@ -29,6 +29,9 @@ class Item < ApplicationRecord
   scope :done, -> { where.not(done_on: nil) }
   scope :planned_on, ->(date) { where(planned_on: date, archived_at: nil) }
 
+  # Two labels that differ only in case or spacing name the same work.
+  def self.comparable_label(label) = label.to_s.squish.downcase
+
   def done?
     return commitment&.outcome == "met" if completion_via_commitment?
 

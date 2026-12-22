@@ -21,8 +21,12 @@ module Ops
 
         today = StudyDay.new(User.sole).date_at
         normalized_source = normalize_ws(source_text) if source_text.present?
-        created_commitments = create_commitments(course, commitments, today)
-        created_items = create_items(course, items, created_commitments, today, normalized_source)
+        by_title = find_or_create_commitments(course, commitments, today)
+        created_commitments = by_title.values.flatten.select(&:previously_new_record?)
+        created_items = create_items(course, items, by_title, today, normalized_source)
+        if created_commitments.empty? && created_items.empty?
+          raise Rejected, "Everything in this import is already in #{course.name}."
+        end
 
         result = {
           "course_id" => course.id,
@@ -73,23 +77,24 @@ module Ops
         event.operation_data.fetch("result")
       end
 
-      def create_commitments(course, entries, today)
-        entries.map do |entry|
-          attrs = entry.symbolize_keys
-          due_on = parse_bounded_date!(attrs[:due_on], today, required: true)
-          commitment = course.commitments.new(
-            title: attrs[:title],
-            due_on: due_on,
-            due_time: attrs[:due_time],
-            due_timezone: attrs[:due_timezone],
-            kind: attrs[:kind].presence || "task",
-            note: attrs[:note]
-          )
-          save(commitment)
+      # Importing the same syllabus again reuses the deadlines it already added.
+      def find_or_create_commitments(course, entries, today)
+        entries.map(&:symbolize_keys).group_by { |attrs| attrs[:title].to_s.strip }.transform_values do |rows|
+          rows.map do |attrs|
+            due_on = parse_bounded_date!(attrs[:due_on], today, required: true)
+            course.commitments.matching(title: attrs[:title], due_on:) || save(course.commitments.new(
+              title: attrs[:title],
+              due_on: due_on,
+              due_time: attrs[:due_time],
+              due_timezone: attrs[:due_timezone],
+              kind: attrs[:kind].presence || "task",
+              note: attrs[:note]
+            ))
+          end
         end
       end
 
-      def create_items(course, entries, created_commitments, today, normalized_source)
+      def create_items(course, entries, by_title, today, normalized_source)
         return [] if entries.empty?
 
         list = course.lists.active.order(:position, :id).first
@@ -98,10 +103,12 @@ module Ops
           save(list)
         end
         next_position = (list.items.maximum(:position) || -1) + 1
-        by_title = created_commitments.index_by(&:title)
+        on_record = course.coursework_labels
 
-        entries.each_with_index.map do |entry, offset|
+        entries.filter_map do |entry|
           attrs = entry.symbolize_keys
+          next unless on_record.add?(Item.comparable_label(attrs[:label]))
+
           source = attrs[:source].to_s
           source_ref = attrs[:source_ref].to_s.strip
           unless source.in?(IMPORT_SOURCES) && source_ref.present?
@@ -124,17 +131,18 @@ module Ops
             source: source,
             source_ref: source_ref,
             commitment: commitment,
-            position: next_position + offset
+            position: next_position
           )
           raise Rejected, "Imported items must be concrete and checkable." unless item.checkable_label?
 
+          next_position += 1
           save(item)
         end
       end
 
       def resolve_commitment(course, by_title, attrs)
         return course.commitments.find_by(id: attrs[:commitment_id]) if attrs[:commitment_id].present?
-        return by_title[attrs[:commitment_title].to_s.strip] if attrs[:commitment_title].present?
+        return by_title[attrs[:commitment_title].to_s.strip]&.last if attrs[:commitment_title].present?
 
         nil
       end

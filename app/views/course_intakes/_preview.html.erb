@@ -1,9 +1,12 @@
+<% known_labels = @course.coursework_labels %>
 <section aria-labelledby="intake-preview">
   <%= render RubyUI::Card.new(class: "space-y-5 bg-card p-5 shadow-card sm:p-6") do %>
     <header class="space-y-1">
       <h2 id="intake-preview" class="font-display text-2xl font-semibold">Review suggested entries</h2>
       <% if preview_token %>
         <p class="text-sm text-muted-foreground">Apply the import when the dates and source details look right.</p>
+      <% elsif proposal.commitments.any? || proposal.items.any? %>
+        <p class="text-sm text-muted-foreground">Everything found here is already in <%= @course.name %>, so there’s nothing to add.</p>
       <% else %>
         <p class="text-sm text-muted-foreground">StudyTrack couldn’t find any commitments or checkable work in this excerpt.</p>
       <% end %>
@@ -17,6 +20,7 @@
             <li class="space-y-0.5 break-words py-2.5 text-sm">
               <p class="font-semibold"><%= commitment.fetch(:title) %></p>
               <% date = Date.iso8601(commitment.fetch(:due_on)) %>
+              <% if @course.commitments.matching(title: commitment.fetch(:title), due_on: date) %><p class="text-muted-foreground">Already in this course</p><% end %>
               <p class="text-muted-foreground"><%= commitment.fetch(:kind).humanize %> · <time datetime="<%= date.iso8601 %>"><%= date.strftime("%-d %b %Y") %></time>
                 <%= [commitment[:due_time], commitment[:due_timezone]].compact.join(" ") %></p>
               <% if commitment[:note].present? %><p class="text-muted-foreground"><%= commitment[:note] %></p><% end %>
@@ -33,6 +37,7 @@
           <% proposal.items.each do |item| %>
             <li class="space-y-0.5 break-words py-2.5 text-sm">
               <p class="font-semibold"><%= item.fetch(:label) %></p>
+              <% if known_labels.include?(Item.comparable_label(item.fetch(:label))) %><p class="text-muted-foreground">Already in this course</p><% end %>
               <p class="text-muted-foreground">“<%= item.fetch(:source_ref) %>”</p>
               <% if item[:due_on] %>
                 <% date = Date.iso8601(item[:due_on]) %>
@@ -40,6 +45,17 @@
               <% end %>
               <% if item[:commitment_title] %><p class="text-muted-foreground">Linked to <%= item[:commitment_title] %></p><% end %>
             </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <% if proposal.left_out.any? %>
+      <div class="space-y-2 rounded-md border border-border bg-muted p-3">
+        <h3 class="text-sm font-bold">Left out of this import</h3>
+        <ul class="list-disc space-y-1 break-words pl-5 text-sm text-foreground">
+          <% proposal.left_out.each do |note| %>
+            <li><%= note %></li>
           <% end %>
         </ul>
       </div>

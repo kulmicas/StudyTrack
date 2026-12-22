@@ -53,6 +53,7 @@ Your data stays in the volume. Download a backup first (see below) before a big 
 ## Back up and restore
 
 - **Settings → Your data → Download** gives you one `.sqlite3` file with everything in it. Keep it private, and keep it somewhere other than the server. **Export as JSON** is for reading your data elsewhere and can't be restored.
+- StudyTrack also saves a copy of the database every day it’s running, in `/rails/storage/backups`, and keeps the last 14. Download any of them under **Settings → Your data → Automatic backups**. They protect you from mistakes, not from losing the machine, so still keep a download somewhere else.
 - To restore, upload a backup under **Restore a backup** and type `RESTORE`. StudyTrack restarts itself and keeps a safety copy of the current database in the volume. Restore clears integration tokens. Create replacements in Settings for each connected app. Use a backup from the same StudyTrack version. Saved AI settings need the original `SECRET_KEY_BASE`.
 - To wipe everything and start again from `/setup`, use **Factory reset** under **Settings → Your data** and type `RESET`. StudyTrack saves a safety snapshot (`*.before-reset-*.sqlite3`) in `/rails/storage` before erasing the database.
 - For a file-level copy of the volume: `docker compose cp studytrack:/rails/storage ./storage-copy`.
@@ -85,7 +86,7 @@ Paste this into a coding agent that has a terminal on the machine (Claude Code, 
 ## How it fits together
 
 - **The image** (`Dockerfile`) runs Thruster in front of Puma. Thruster serves on port 80 inside the container. The background job queue runs inside Puma, so there is no second process.
-- **The volume** holds the SQLite database (the app's data, the queue, the cache and Cable), any staged restore, and safety snapshots.
+- **The volume** holds the SQLite database (the app's data, the queue, the cache and Cable), any staged restore, daily backups, and safety snapshots.
 - **`.env`** holds `SECRET_KEY_BASE` (and optionally `STUDYTRACK_PORT`). See `.env.example`.
 - **Startup** (`bin/docker-entrypoint`) refuses to run without a writable volume. It then applies any staged restore and migrates the database.
 

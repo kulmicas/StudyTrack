@@ -27,18 +27,7 @@ module Ops
       def save_snapshot!(database)
         stamp = Time.current.utc.strftime("%Y%m%d%H%M%S")
         basename = database.basename.to_s.delete_suffix(".sqlite3")
-        safeguard = database.dirname.join("#{basename}.before-reset-#{stamp}-#{SecureRandom.hex(4)}.sqlite3")
-        temporary = database.dirname.join(".before-reset-#{SecureRandom.hex(8)}.sqlite3")
-        ApplicationRecord.with_connection do |connection|
-          connection.execute("VACUUM INTO #{connection.quote(temporary.to_s)}")
-        end
-        File.chmod(0o600, temporary)
-        temporary.open("rb", &:fsync)
-        File.rename(temporary, safeguard)
-        database.dirname.open("rb", &:fsync)
-        safeguard
-      ensure
-        temporary&.delete if temporary&.exist?
+        DatabaseSnapshot.save!(database.dirname.join("#{basename}.before-reset-#{stamp}-#{SecureRandom.hex(4)}.sqlite3"))
       end
   end
 end

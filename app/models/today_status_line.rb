@@ -28,6 +28,7 @@ class TodayStatusLine
 
   # Highest priority first. Each rule is [name, condition].
   RULES = [
+    [ :timer_forgotten, ->(c) { c.running_course.present? && c.running_minutes >= StudySession::LONG.in_minutes } ],
     [ :timer_running, ->(c) { c.running_course.present? } ],
     [ :no_courses, ->(c) { !c.has_courses } ],
     [ :check_in_due, ->(c) { c.evening && c.check_in_open } ],
@@ -44,6 +45,9 @@ class TodayStatusLine
   ].freeze
 
   PHRASES = {
+    timer_forgotten: [
+      "The %{course} timer has run for %{running}. If you stopped earlier, stop it now and correct the end time."
+    ],
     timer_running: [
       "%{running} into %{course}. Stay with it.",
       "%{running} into %{course}. Keep going.",

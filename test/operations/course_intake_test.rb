@@ -139,11 +139,14 @@ class CourseIntakeTest < ActiveSupport::TestCase
         { title: "PS4 Determinants", due_on: @due, due_time: "18:00",
           due_timezone: "Europe/Helsinki", kind: "submission", note: "Week 10 schedule" },
         { title: "Undated hallucination", due_on: nil, kind: "task" },
-        { title: "Far future hallucination", due_on: "2035-01-01", kind: "task" }
+        { title: "Far future hallucination", due_on: "2035-01-01", kind: "task" },
+        { title: "PS1 Vectors", due_on: "2020-01-05", kind: "submission" }
       ],
       items: [
         { label: "PS4 Q1-Q4", source: "commitment", source_ref: "Complete Q1-Q4",
           due_on: @due, commitment_title: "PS4 Determinants" },
+        { label: "PS4 q1-q4", source: "material", source_ref: "Complete Q1-Q4", commitment_title: "No such deadline" },
+        { label: "PS1 sheet", source: "commitment", source_ref: "Complete Q1-Q4", commitment_title: "PS1 Vectors" },
         { label: "Ungrounded guess", source: "material", source_ref: "Not in pasted text" },
         { label: "Unknown enum item", source: "syllabus_guess", source_ref: "Complete Q1-Q4" }
       ],
@@ -171,5 +174,14 @@ class CourseIntakeTest < ActiveSupport::TestCase
     assert_equal 1, result.items.size
     assert_equal "PS4 Q1-Q4", result.items.first[:label]
     assert_equal [ "Lab section A vs B not specified in excerpt." ], result.ambiguities
+    assert_equal [
+      "Undated hallucination: it has no clear date.",
+      "Far future hallucination: 1 Jan 2035 is too far ahead.",
+      "PS1 Vectors: 5 Jan 2020 has already passed.",
+      "PS1 sheet: its deadline isn’t part of this import.",
+      "Ungrounded guess: it couldn’t be matched to your text.",
+      "Unknown enum item: it couldn’t be matched to your text.",
+      "PS4 q1-q4: it’s listed more than once, so only the first is added."
+    ], result.left_out
   end
 end

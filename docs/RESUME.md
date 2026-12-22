@@ -14,7 +14,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 **Integration smoke test:** Over private HTTPS, a read token issued in Settings could read the study-day state. After revocation, the same token returned HTTP 401.
 
-**Verification:** 313 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
+**Verification:** 323 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
 
 **The core loop works end to end in Rails:** 2-step setup (study day + verified provider key) leading into agent-led course setup (`/onboarding`), Today, the timer, the check-in turning into a chat, Re-plan today, What now?, the course pages with syllabus import, Review, Settings, backup and restore.
 
@@ -29,6 +29,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 - **Guided first-visit feature tour:** a dismissible 5-step walkthrough greets new owners on Today after onboarding (persisted on `users.tour_dismissed_at`), with a **Replay feature tour** link in Settings (`/?tour=1`).
 - **PDF syllabus upload (`pdf-reader`):** pure-Ruby server-side text extraction (`POST /syllabus_extract`, up to 10 MB / 60 pages, clear errors for scanned image-only or encrypted PDFs) works on both `/onboarding` and `/courses/:id/intake`.
 - **`README.md` updated** for the private-only local/Tailscale install (stale `--public` and `DEMO_PASSWORD` references removed).
+- **Records the owner can trust:** sessions can be added by hand, a forgotten timer (4 h or more) opens for correction when stopped, recorded outcomes can be undone, a re-imported syllabus adds only what's new and says what it left out, and a daily job (`AutomaticBackupJob`) keeps 14 copies of the database in `storage/backups`.
 - **"What should I do now?"** opens a time-picker dialog (`15 min` through `2 h 30`, plus optional note and "Try another" via `avoid[]`) before fetching one ephemeral suggestion.
 - **Plan editor (`/day_plans/:study_date/edit`)** includes an inline **"Adjust with StudyTrack"** prompt right above the manual minute/item controls.
 - `Ops::UpsertCourse` assigns an unused `CoursePalette` color when omitted, and `upsert_list` returns created item IDs so the agent can select items when building today's plan.

@@ -29,7 +29,7 @@ Rails.application.routes.draw do
   root "today#show"
   resources :timers, only: %i[ create destroy ]
   resources :day_plans, param: :study_date, only: %i[ edit update ]
-  resources :study_sessions, only: %i[ edit update destroy ]
+  resources :study_sessions, only: %i[ new create edit update destroy ]
   resources :courses, only: %i[ index show ] do
     member do
       get :intake, to: "course_intakes#show"
@@ -38,6 +38,7 @@ Rails.application.routes.draw do
   end
   resource :progress, only: :show, controller: :progress
   resource :backup, only: :show
+  resources :automatic_backups, only: :show
   patch "items/:item_id/completion", to: "item_completions#update", as: :item_completion
   patch "commitments/:commitment_id/outcome", to: "commitment_outcomes#update", as: :commitment_outcome
   get "up" => "rails/health#show", as: :rails_health_check

@@ -5,16 +5,20 @@ module Agent
     ROUNDS = 8
     # Multi-course onboarding dumps can create several courses, commitments, lists and today's plan.
     ONBOARDING_ROUNDS = 10
-    ONBOARDING_REQUEST_TOKENS = 200_000
     # A check-in can read planning context, apply a plan, and save a summary.
     CHECK_IN_ROUNDS = 7
-    CHECK_IN_REQUEST_TOKENS = 80_000
     # Reasoning models (GLM, DeepSeek Pro, ...) count their thinking as output.
     OUTPUT_TOKENS = 16_000
-    REQUEST_TOKENS = 80_000
+    # Input across every round of one reply, each of which resends the conversation.
+    REQUEST_TOKENS = 200_000
     WALL_SECONDS = 120
     STREAM_INTERVAL = 0.25
     HISTORY_TURNS = 6
+    # Earlier messages, newest first, share this many characters. A pasted syllabus fits whole.
+    HISTORY_CHARACTERS = 20_000
+    HISTORY_CUT = " [cut: the rest of this message isn't shown to you]"
+    # JSON and prose run at three or more bytes per token, so this errs towards too many.
+    BYTES_PER_TOKEN = 3
 
     class Limit < StandardError; end
     class Deadline < Limit; end
@@ -74,13 +78,12 @@ module Agent
         tool_calls_per_round = onboarding? ? 12 : 6
         chat.with_tools(*Tools.new(@turn) { remaining_time }.adapters).with_tool_options(calls: tool_calls_per_round, concurrency: false)
         chat.before_request do |payload|
-          # The JSON bytes plus framing headroom conservatively reserve input for the request.
-          @reserved_input = payload.to_json.bytesize + 256
-          raise Limit, "The reply reached its token limit." if @input_used + @reserved_input > request_tokens
+          @reserved_input = payload.to_json.bytesize / BYTES_PER_TOKEN + 256
+          raise Limit, "The reply reached its token limit." if @input_used + @reserved_input > REQUEST_TOKENS
         end
-        history.each do |turn|
-          chat.add_message(role: :user, content: turn.message.truncate(1000))
-          chat.add_message(role: :assistant, content: turn.reply.truncate(1000))
+        history.each do |message, reply|
+          chat.add_message(role: :user, content: message)
+          chat.add_message(role: :assistant, content: reply)
         end
         content = if check_in
           "Check-in data (JSON):\n#{ViewContext.new(owner).check_in(date: check_in_date(owner),
@@ -121,20 +124,23 @@ module Agent
         date ? Date.iso8601(date) : StudyDay.new(owner).date_at(@turn.created_at)
       end
 
-      def request_tokens
-        if check_in? then CHECK_IN_REQUEST_TOKENS
-        elsif onboarding? then ONBOARDING_REQUEST_TOKENS
-        else REQUEST_TOKENS
-        end
-      end
-
       def prompt(name)
         Rails.root.join("app/agent/prompts/#{name}.txt").read
       end
 
+      # Earlier [message, reply] pairs, oldest first. What no longer fits is cut from the oldest and says so.
       def history
-        @turn.agent_conversation.agent_turns.completed.where(id: ...@turn.id)
-          .where.not(reply: "").order(id: :desc).limit(HISTORY_TURNS).to_a.reverse
+        left = HISTORY_CHARACTERS
+        turns = @turn.agent_conversation.agent_turns.completed.where(id: ...@turn.id)
+          .where.not(reply: "").order(id: :desc).limit(HISTORY_TURNS)
+        turns.filter_map { |turn|
+          next if left < HISTORY_CUT.length * 4
+
+          reply = turn.reply.truncate(left / 2, omission: HISTORY_CUT)
+          message = turn.message.truncate(left - reply.length, omission: HISTORY_CUT)
+          left -= reply.length + message.length
+          [ message, reply ]
+        }.reverse
       end
 
       def run_rounds(chat)
@@ -162,7 +168,7 @@ module Agent
           end
           @input_used += usage.input ? usage.input + usage.cache_read.to_i + usage.cache_write.to_i : @reserved_input
           @output_used += usage.output || budget
-          if @input_used > request_tokens || @output_used > OUTPUT_TOKENS || response.finish_reason == :max_tokens
+          if @input_used > REQUEST_TOKENS || @output_used > OUTPUT_TOKENS || response.finish_reason == :max_tokens
             raise Limit, "The reply reached its token limit."
           end
           remaining_time

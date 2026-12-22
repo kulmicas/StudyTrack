@@ -13,7 +13,7 @@
 // States: today, today-empty, today-grouped, onboarding-empty, onboarding-ready, onboarding-over-limit, checkin-form,
 // checkin-form-graded, checkin-pending, checkin-reply, checkin-assistant-off, checkin-adjust, chat,
 // replan-dialog-off, replan-dialog, replan-result, plan-edit, plan-edit-error, session-edit,
-// session-edit-error, courses, course-show, course-intake, course-intake-off, review, settings,
+// session-edit-error, session-add, session-edit-long, today-forgotten-timer, courses, course-show, course-intake, course-intake-off, review, settings,
 // settings-models, settings-integrations, settings-muse, settings-integrations-error, setup-1, setup-2.
 // Add a state to STATES below (name, seed state, steps).
 import { chromium } from "playwright-core"
@@ -214,6 +214,20 @@ const STATES = [
     await page.getByLabel("End time").fill(startedAt)
     await page.getByRole("button", { name: "Save session" }).click()
     await page.getByRole("alert").getByText(/must be after the start/).waitFor()
+  }],
+  ["session-add", "clear_check_in", async page => {
+    await page.goto(`${BASE}/`)
+    await page.getByRole("link", { name: "Add a session" }).click()
+    await page.getByRole("heading", { name: "Add a study session" }).waitFor()
+  }],
+  ["today-forgotten-timer", "forgotten_timer", async page => {
+    await page.goto(`${BASE}/`)
+    await page.getByText(/timer has run for 9 h/).waitFor()
+  }],
+  ["session-edit-long", "forgotten_timer", async page => {
+    await page.goto(`${BASE}/`)
+    await page.locator("form[action^='/timers/'] button").first().click()
+    await page.getByText(/This session is 9 h long/).waitFor()
   }]
 ]
 
@@ -281,7 +295,9 @@ const selected = STATES.filter(([name]) => wanted(name))
 const setupStates = selected.filter(([, state]) => state === "empty")
 const emptyOwnerStates = selected.filter(([, state]) => state === "empty_owner")
 const groupedStates = selected.filter(([, state]) => state === "grouped_today")
-const signedInStates = selected.filter(([, state]) => !["empty", "empty_owner", "grouped_today"].includes(state))
+// These replace the seeded sessions, so they run last.
+const forgottenStates = selected.filter(([, state]) => state === "forgotten_timer")
+const signedInStates = selected.filter(([, state]) => !["empty", "empty_owner", "grouped_today", "forgotten_timer"].includes(state))
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--font-render-hinting=none"] })
 let count = 0
 let seededSession, seededCourse
@@ -294,7 +310,7 @@ try {
     seed("empty_owner")
     await capture(emptyOwnerStates)
   }
-  if (signedInStates.length || groupedStates.length) {
+  if (signedInStates.length || groupedStates.length || forgottenStates.length) {
     const seedOutput = execSync(SEED, { encoding: "utf8" })
     seededSession = seedOutput.match(/^session=(\d+)$/m)?.[1]
     seededCourse = seedOutput.match(/^course=(\d+)$/m)?.[1]
@@ -307,6 +323,7 @@ try {
     seed("grouped_today")
     await capture(groupedStates, { reset: true })
   }
+  if (forgottenStates.length) await capture(forgottenStates, { reset: true })
 } finally {
   await browser.close()
 }

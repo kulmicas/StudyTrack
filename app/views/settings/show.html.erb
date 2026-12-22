@@ -165,6 +165,27 @@
             <% end %>
           </li>
         <% end %>
+        <li class="p-5 text-sm">
+          <p class="font-semibold">Automatic backups</p>
+          <p class="mt-1 text-muted-foreground">StudyTrack saves a copy every day it’s running and keeps the last <%= AutomaticBackups::KEEP %>. They live on the same machine, so download one now and then to keep somewhere else.</p>
+          <% if @automatic_backups.any? %>
+            <details class="mt-2">
+              <summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-primary sm:min-h-8">Latest: <%= @automatic_backups.first.date.strftime("%-d %b %Y") %> · <%= pluralize(@automatic_backups.size, "copy") %></summary>
+              <ul class="mt-1 divide-y" role="list">
+                <% @automatic_backups.each do |backup| %>
+                  <li class="flex items-center justify-between gap-3 py-1">
+                    <span class="min-w-0 tabular-nums"><%= backup.date.strftime("%a %-d %b %Y") %> <span class="text-muted-foreground">· <%= number_to_human_size(backup.path.size) %></span></span>
+                    <%= link_to "Download", automatic_backup_path(backup.date.iso8601), download: true, data: { turbo: false },
+                          aria: { label: "Download the backup from #{backup.date.strftime("%-d %b %Y")}" },
+                          class: "inline-flex min-h-11 items-center px-2 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-8" %>
+                  </li>
+                <% end %>
+              </ul>
+            </details>
+          <% else %>
+            <p class="mt-2 text-muted-foreground">No copy yet. The first is saved within the hour.</p>
+          <% end %>
+        </li>
       </ul>
     <% end %>
 
@@ -202,7 +223,7 @@
     <%= render RubyUI::Card.new(class: "space-y-3 bg-card p-5 text-sm shadow-card") do %>
       <h3 class="font-display text-xl font-semibold">Factory reset</h3>
       <%= form_with url: reset_settings_path, class: "space-y-4", data: { turbo: false } do |form| %>
-        <p class="text-muted-foreground">Erase all courses, coursework, plans, sessions, check-ins, chat history and AI settings, and start again from setup. StudyTrack saves a safety backup in storage first.</p>
+        <p class="text-muted-foreground">Erase all courses, coursework, plans, sessions, check-ins, chat history and AI settings, and start again from setup. StudyTrack saves a safety backup in storage first, and automatic backups stay until newer ones replace them.</p>
         <div class="grid gap-1.5">
           <%= form.label :confirmation, "Type RESET to confirm", for: "reset_confirmation", class: "font-semibold" %>
           <%= form.text_field :confirmation, id: "reset_confirmation",

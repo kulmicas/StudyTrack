@@ -116,6 +116,7 @@ class SettingsController < ApplicationController
     end
 
     def load_settings_extras(owner)
+      @automatic_backups = AutomaticBackups.new.all
       @ai_usage = AiUsage.summary(study_day: StudyDay.new(owner))
       @preferences = StudyPreference.active.order(:id)
       @context_feeds = ExternalContextFeed.recent_first.limit(ExternalContextFeed::MAX_ACTIVE)

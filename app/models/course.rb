@@ -10,4 +10,9 @@ class Course < ApplicationRecord
   validates :color, format: { with: /\A#[0-9a-fA-F]{6}\z/, message: "must be a six-digit hex color" }
 
   scope :active, -> { where(archived_at: nil) }
+
+  # Labels in the course's current lists, for telling whether imported work is already there.
+  def coursework_labels
+    items.merge(List.active).pluck(:label).to_set { |label| Item.comparable_label(label) }
+  end
 end

@@ -238,6 +238,13 @@ when "assistant_on"
 when "check_in_pending"
   seed_check_in_pending
   exit
+when "forgotten_timer"
+  # A timer left running since this morning, and a deadline with an outcome to undo.
+  StudySession.where(ended_at: 9.hours.ago..).or(StudySession.running).delete_all
+  StudySession.create!(course: Course.first, started_at: 9.hours.ago, source: "timer")
+  commitment = Commitment.where(due_on: Date.current..).order(:due_on, :id).first
+  Ops::SetCommitmentOutcome.call(actor: "owner", commitment_id: commitment.id, outcome: "met")
+  exit
 when "clear_check_in"
   restore_open_check_in
   exit
@@ -279,3 +286,4 @@ Ops::UpsertPreference.call(actor: "owner", label: "Organic Chemistry matters mos
 
 puts "course=#{linear.id}"
 puts "session=#{StudySession.where.not(ended_at: nil).order(:started_at).last.id}"
+AutomaticBackups.new.save_today!
