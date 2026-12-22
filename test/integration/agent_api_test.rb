@@ -68,7 +68,8 @@ class AgentApiTest < ActionDispatch::IntegrationTest
     assert_equal 40, today.fetch("remaining_minutes")
     rows = today.fetch("courses").index_by { |row| row.fetch("course") }
     assert_equal({ "course_id" => course.id, "course" => "Calculus", "planned_minutes" => 60, "recorded_minutes" => 20,
-      "remaining_minutes" => 40, "starting_point" => "Problem set 4" }, rows.fetch("Calculus"))
+      "remaining_minutes" => 40, "starting_point" => "Problem set 4", "kept" => false, "matters_most" => false,
+      "deadline" => nil }, rows.fetch("Calculus"))
     assert_equal 15, rows.fetch("Biology").fetch("recorded_minutes")
     assert_equal 15, today.dig("running_timer", "elapsed_minutes")
     assert_schema_fields "AgentRunningTimer", today.fetch("running_timer")
@@ -223,7 +224,7 @@ class AgentApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       result = response.parsed_body
       assert_schema_fields "PlanWriteResult", result
-      assert_equal [ { "course_id" => course.id, "minutes" => 90, "nudge" => "Chapter 5" } ], result.dig("plan", "allocations")
+      assert_equal [ { "course_id" => course.id, "minutes" => 90, "nudge" => "Chapter 5", "commitment_id" => nil } ], result.dig("plan", "allocations")
       assert_equal 90, result.dig("today", "planned_minutes")
       assert_equal Event.maximum(:id), result.fetch("event_id")
       assert_equal [ "client:planner" ], Event.where(id: (cursor + 1)..).distinct.pluck(:actor)

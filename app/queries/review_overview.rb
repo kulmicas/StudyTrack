@@ -4,9 +4,9 @@
 # "Check-in and planning").
 #
 # Time comes from DayActivity, clipped to study days and summed in seconds before rounding. Planned
-# time is the first agreed plan for each day (its baseline), or the current allocations when a day
-# was never agreed. Today is still running, so the comparisons (weeks, shares, balance) use full days
-# up to yesterday; today only counts towards a streak once its plan is met.
+# time and whether a day was kept come from PlanResult, the same verdict Today and the check-in use.
+# Today is still running, so the comparisons (weeks, shares, balance) use full days up to yesterday;
+# today only counts towards a streak once its plan is kept.
 class ReviewOverview
   WEEKS = 12
   LOADED_DAYS = WEEKS * 7 + 1 # 12 full weeks before today, plus today
@@ -15,33 +15,25 @@ class ReviewOverview
   BEHIND_SHARE = 60           # a course below this % of its planned time is called out
   MILESTONE_HOURS = [ 10, 25, 50, 100, 200, 400 ].freeze
 
-  Day = Data.define(:date, :seconds_by_course, :planned_by_course, :rest, :today) do
+  Day = Data.define(:date, :seconds_by_course, :result, :rest, :today) do
     def seconds = seconds_by_course.values.sum
     def minutes = (seconds / 60).floor
-    def planned = planned_by_course.values.sum
-    def planned? = planned.positive?
+    def planned = result.minutes
+    def planned? = result.any?
     def studied? = seconds >= 60
-    # Every planned course reached its own target.
-    def met? = planned? && met_minutes >= planned
-
-    # Planned minutes actually covered: each course counts up to its own target, so extra time on one
-    # course doesn't hide a gap on another.
-    def met_minutes
-      planned_by_course.sum { |id, target| [ (seconds_by_course.fetch(id, 0) / 60).floor, target ].min }
-    end
+    def kept? = result.kept?
   end
 
   # A run of seven full days, newest first in #weeks (index 0 ends yesterday).
-  Week = Data.define(:from, :to, :seconds, :planned, :met_minutes, :covered) do
+  Week = Data.define(:from, :to, :seconds, :planned, :covered_minutes, :covered) do
     def minutes = (seconds / 60).floor
-    def share = (100 * met_minutes / planned if planned.positive?)
+    def share = (100 * covered_minutes / planned if planned.positive?)
   end
 
   Streak = Data.define(:days, :from, :to)
-  Balance = Data.define(:course, :seconds, :planned, :seconds_share, :planned_share) do
-    def minutes = (seconds / 60).floor
-    def met_percent = (100 * minutes / planned if planned.positive?)
-    def behind? = planned >= 60 && met_percent < BEHIND_SHARE
+  Balance = Data.define(:course, :seconds, :planned, :covered_minutes, :seconds_share, :planned_share) do
+    def kept_percent = (100 * covered_minutes / planned if planned.positive?)
+    def behind? = planned >= 60 && kept_percent < BEHIND_SHARE
   end
   Milestone = Data.define(:icon, :title, :detail)
 
@@ -57,7 +49,7 @@ class ReviewOverview
   def days
     @days ||= (@first..today).map do |date|
       Day.new(date:, seconds_by_course: activities.fetch(date).seconds_by_course,
-        planned_by_course: planned_by_date.fetch(date, {}), rest: plans[date]&.rest? || false, today: date == today)
+        result: results.fetch(date), rest: plans[date]&.rest? || false, today: date == today)
     end
   end
 
@@ -107,7 +99,7 @@ class ReviewOverview
     @weeks ||= full_days.reverse.each_slice(7).map do |slice|
       from = slice.last.date
       Week.new(from:, to: slice.first.date, seconds: slice.sum(&:seconds), planned: slice.sum(&:planned),
-        met_minutes: slice.sum(&:met_minutes), covered: any? && from >= history_start)
+        covered_minutes: slice.sum { |day| day.result.minutes_covered }, covered: any? && from >= history_start)
     end
   end
 
@@ -131,22 +123,22 @@ class ReviewOverview
 
   def total_seconds = days.sum(&:seconds)
 
-  # Planned time met over the last 28 full days, for comparison with this week's share.
+  # Share of the plan kept over the last 28 full days, for comparison with this week's.
   def four_week_share
     window = full_days.last(BALANCE_DAYS)
     planned = window.sum(&:planned)
-    (100 * window.sum(&:met_minutes) / planned if planned.positive?)
+    (100 * window.sum { |day| day.result.minutes_covered } / planned if planned.positive?)
   end
 
-  # Consecutive days meeting the plan, counting back from today. Rest days and unplanned days with
+  # Consecutive days keeping the plan, counting back from today. Rest days and unplanned days with
   # study are skipped; a planned day that fell short, or a day with no plan and no study, ends it.
-  # Today joins once its plan is met and never breaks the streak while it's still running.
+  # Today joins once its plan is kept and never breaks the streak while it's still running.
   def current_streak
     @current_streak ||= begin
       count = 0
       from = to = nil
       days.reverse_each do |day|
-        next if day.today && !day.met?
+        next if day.today && !day.kept?
         break if day.date < history_start.to_date
 
         case streak_step(day)
@@ -167,7 +159,7 @@ class ReviewOverview
       run = 0
       from = nil
       days.each do |day|
-        next if day.today && !day.met?
+        next if day.today && !day.kept?
 
         case streak_step(day)
         when :count
@@ -202,9 +194,13 @@ class ReviewOverview
       window = full_days.last(BALANCE_DAYS)
       seconds = Hash.new(0)
       planned = Hash.new(0)
+      covered = Hash.new(0)
       window.each do |day|
         day.seconds_by_course.each { |id, value| seconds[id] += value }
-        day.planned_by_course.each { |id, value| planned[id] += value }
+        day.result.targets.each do |target|
+          planned[target.course_id] += target.minutes
+          covered[target.course_id] += target.minutes_covered
+        end
       end
       total_seconds = seconds.values.sum
       total_planned = planned.values.sum
@@ -212,13 +208,13 @@ class ReviewOverview
         next unless seconds[id].positive? || planned[id].positive?
 
         Balance.new(course: courses.fetch(id), seconds: seconds[id], planned: planned[id],
-          seconds_share: total_seconds.positive? ? 100.0 * seconds[id] / total_seconds : 0.0,
+          covered_minutes: covered[id], seconds_share: total_seconds.positive? ? 100.0 * seconds[id] / total_seconds : 0.0,
           planned_share: total_planned.positive? ? 100.0 * planned[id] / total_planned : 0.0)
       end.sort_by { |row| [ -row.planned, -row.seconds, row.course.name ] }
     end
   end
 
-  def behind_course = balance.select(&:behind?).min_by { |row| [ row.met_percent, -row.planned ] }
+  def behind_course = balance.select(&:behind?).min_by { |row| [ row.kept_percent, -row.planned ] }
 
   # Earned only, most meaningful first; at most four.
   def milestones
@@ -236,7 +232,7 @@ class ReviewOverview
       list << Milestone.new(icon: "award", title: "Best week: #{hours_label(week.seconds)}",
         detail: range_label(week.from, week.to))
     end
-    on_plan = days.count(&:met?)
+    on_plan = days.count(&:kept?)
     list << Milestone.new(icon: "circle-check", title: "#{on_plan} days on plan", detail: "in #{span_label}") if on_plan >= 10
     list.first(4)
   end
@@ -286,7 +282,7 @@ class ReviewOverview
       four_week_average:, total_minutes: (total_seconds / 60).floor,
       streak: current_streak&.days || 0, best_streak: best_streak.days,
       best_four_weeks: best_four_weeks?, since: since_label,
-      behind_course: (behind && { name: behind.course.name, percent: behind.met_percent }),
+      behind_course: (behind && { name: behind.course.name, percent: behind.kept_percent }),
       week_share: this_week.share
     )
   end
@@ -299,7 +295,7 @@ class ReviewOverview
 
   private
     def streak_step(day)
-      return :count if day.met?
+      return :count if day.kept?
       return :skip if day.rest || (!day.planned? && day.studied?)
 
       :break
@@ -327,19 +323,8 @@ class ReviewOverview
       rest.zero? ? "#{hours} h" : "#{hours} h #{rest} min"
     end
 
-    def planned_by_date
-      @planned_by_date ||= begin
-        totals = Allocation.where(study_date: @first..today).group(:study_date, :course_id).sum(:minutes)
-        by_date = totals.each_with_object({}) { |((date, id), minutes), rows| (rows[date] ||= {})[id] = minutes if minutes.positive? }
-        plans.each_value do |plan|
-          next unless plan.baseline
-
-          by_date[plan.study_date] = plan.baseline.fetch("allocations").each_with_object({}) do |row, rows|
-            rows[row.fetch("course_id")] = row.fetch("minutes") if row.fetch("minutes").positive?
-          end
-        end
-        by_date
-      end
+    def results
+      @results ||= PlanResult.for_dates(study_day: @study_day, activities:)
     end
 
     def plans
@@ -363,7 +348,7 @@ class ReviewOverview
     def courses
       @courses ||= begin
         ids = activities.values.flat_map { |activity| activity.seconds_by_course.keys }
-        ids.concat(planned_by_date.values.flat_map(&:keys), commitments.map(&:course_id))
+        ids.concat(results.values.flat_map { |result| result.targets.map(&:course_id) }, commitments.map(&:course_id))
         Course.active.or(Course.where(id: ids.uniq)).index_by(&:id)
       end
     end

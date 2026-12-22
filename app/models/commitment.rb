@@ -5,6 +5,7 @@ class Commitment < ApplicationRecord
 
   belongs_to :course
   has_many :items, dependent: :nullify
+  has_many :allocations, dependent: :nullify
 
   has_many :evidence_links, class_name: "CommitmentEvidence", dependent: :restrict_with_exception
   has_many :qualifications, class_name: "CommitmentEvidence", foreign_key: :submission_id, dependent: :restrict_with_exception

@@ -1,4 +1,4 @@
-<%# The day so far, read-only: time per course against the plan, and the items done. locals: page: %>
+<%# The day so far, read-only: each course against the plan as it stands, and the items done. locals: page: %>
 <% facts = page.facts %>
 <% palette = page.palette %>
 <% rows = facts.allocations %>
@@ -15,6 +15,9 @@
       <% else %><strong class="font-semibold text-foreground"><%= minutes_label(facts.clocked_minutes) %></strong> clocked<% end %>
     </p>
   </div>
+  <% if facts.replanned_from %>
+    <p class="pt-2.5 text-xs text-muted-foreground">Re-planned from <%= minutes_label(facts.replanned_from) %>. The day is judged by the new plan.</p>
+  <% end %>
 
   <% if rows.empty? && extra.empty? %>
     <p class="pt-3 text-[13px] text-muted-foreground">Nothing was planned or clocked. That’s worth a line below too.</p>
@@ -24,7 +27,10 @@
         <% course = courses[row[:course_id]] %>
         <li class="flex items-center gap-3 py-2.5 text-[13px]">
           <span class="size-2.5 shrink-0 rounded-full <%= palette.fill(course) %>" aria-hidden="true"></span>
-          <span class="min-w-0 flex-1 truncate font-semibold text-foreground"><%= row[:course] %></span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-semibold text-foreground"><%= row[:course] %></span>
+            <% if row[:matters_most] %><span class="mt-0.5 inline-block rounded-full bg-highlight px-2 py-0.5 text-[11px] font-bold leading-4 text-highlight-foreground">Mattered most</span><% end %>
+          </span>
           <% if row[:planned].positive? %>
             <span class="hidden h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-muted sm:block" aria-hidden="true">
               <span class="block h-full rounded-full <%= palette.fill(course) %>" style="width: <%= (100.0 * [ row[:clocked], row[:planned] ].min / row[:planned]).round(1) %>%"></span>
@@ -33,7 +39,7 @@
           <span class="w-[92px] shrink-0 text-right tabular-nums text-muted-foreground">
             <span class="font-semibold text-foreground"><%= row[:clocked] %></span> / <%= row[:planned] %> min
           </span>
-          <span class="inline-flex size-4 shrink-0 items-center justify-center <%= row[:met] ? "text-success-ink" : "text-transparent" %>"><%= icon "check", class: "size-4" %><span class="sr-only"><%= row[:met] ? "target met" : "" %></span></span>
+          <span class="inline-flex size-4 shrink-0 items-center justify-center <%= row[:kept] ? "text-success-ink" : "text-transparent" %>"><%= icon "check", class: "size-4" %><span class="sr-only"><%= row[:kept] ? "kept" : "" %></span></span>
         </li>
       <% end %>
       <% extra.each do |course| %>

@@ -303,7 +303,9 @@ paths:
         Replaces the minutes per course. A course left out, or sent with 0 minutes, loses its time.
         item_ids, when present, replaces the selected coursework; when absent the selection stays.
         decision agree records the plan as agreed, rest marks a rest day (no allocations or items),
-        and provisional or no decision leaves the plan provisional. Conflicts when the day's plan
+        and provisional or no decision leaves the plan provisional. matters_most_course_id marks the
+        one course the day is judged by; it needs time or selected work in the plan. When absent the
+        choice stays, or follows the owner's newer evening answer. Conflicts when the day's plan
         changed after expected_event_id.
       x-required-scope: plan:write
       parameters:
@@ -336,11 +338,17 @@ paths:
                         description: Optional concrete starting point for the course, up to 240 characters. null clears it.
                         type: [string, 'null']
                         maxLength: 240
+                      commitment_id:
+                        description: Optional deadline of the same course that the time is for. null clears it.
+                        type: [integer, 'null']
                 item_ids:
                   type: array
                   maxItems: 100
                   items:
                     $ref: '#/components/schemas/Id'
+                matters_most_course_id:
+                  description: The one planned course the day is judged by. null for none.
+                  type: [integer, 'null']
                 decision:
                   type: string
                   enum: [provisional, agree, rest]
@@ -1591,7 +1599,7 @@ components:
           type: array
           items:
             type: object
-            required: [date, weekday, today, day_state, planned_minutes, agreed_minutes, recorded_minutes, sessions, check_in]
+            required: [date, weekday, today, day_state, planned_minutes, agreed_minutes, plan_kept, recorded_minutes, sessions, check_in]
             properties:
               date:
                 $ref: '#/components/schemas/Date'
@@ -1606,6 +1614,8 @@ components:
                 type: integer
               agreed_minutes:
                 type: [integer, 'null']
+              plan_kept:
+                $ref: '#/components/schemas/PlanKept'
               recorded_minutes:
                 type: integer
               sessions:
@@ -1854,7 +1864,7 @@ components:
                   $ref: '#/components/schemas/Date'
     AgentToday:
       type: object
-      required: [day_state, label, plan_revision, planned_minutes, recorded_minutes, remaining_minutes, courses, focus_items, running_timer, check_in_recorded]
+      required: [day_state, label, plan_revision, planned_minutes, recorded_minutes, remaining_minutes, plan_kept, courses, focus_items, running_timer, check_in_recorded]
       properties:
         day_state:
           type: string
@@ -1870,11 +1880,13 @@ components:
         remaining_minutes:
           description: Planned time not yet recorded, per course, never below zero.
           type: integer
+        plan_kept:
+          $ref: '#/components/schemas/PlanKept'
         courses:
           type: array
           items:
             type: object
-            required: [course_id, course, planned_minutes, recorded_minutes, remaining_minutes, starting_point]
+            required: [course_id, course, planned_minutes, recorded_minutes, remaining_minutes, starting_point, kept, matters_most, deadline]
             properties:
               course_id:
                 $ref: '#/components/schemas/Id'
@@ -1888,6 +1900,30 @@ components:
                 type: integer
               starting_point:
                 $ref: '#/components/schemas/NullableText'
+              kept:
+                description: The course's selected work is done or its time is spent. Then nothing more is asked of it today, even when remaining_minutes is above zero.
+                type: boolean
+              matters_most:
+                type: boolean
+              deadline:
+                description: The deadline the time is for.
+                anyOf:
+                  - type: object
+                    required: [id, title, kind, due_on, due_time, days_left]
+                    properties:
+                      id:
+                        $ref: '#/components/schemas/Id'
+                      title:
+                        type: string
+                      kind:
+                        type: string
+                      due_on:
+                        $ref: '#/components/schemas/Date'
+                      due_time:
+                        $ref: '#/components/schemas/NullableText'
+                      days_left:
+                        type: integer
+                  - type: 'null'
         focus_items:
           type: array
           items:
@@ -1898,6 +1934,9 @@ components:
             - type: 'null'
         check_in_recorded:
           type: boolean
+    PlanKept:
+      description: Whether the day's plan was kept, judged by the plan as it stands. The course that matters most decides; without one, every course has to be kept. null when nothing was planned.
+      type: [boolean, 'null']
     AgentRunningTimer:
       type: object
       required: [id, course_id, course, started_at, elapsed_minutes, started_on]
@@ -2011,7 +2050,7 @@ components:
       properties:
         plan:
           type: object
-          description: The saved plan (allocations, item_ids, revision, state, baseline) and how remaining time changed per course.
+          description: The saved plan (allocations, item_ids, priority_course_id, revision, state, baseline) and how remaining time changed per course.
         study_date:
           $ref: '#/components/schemas/Date'
         event_id:

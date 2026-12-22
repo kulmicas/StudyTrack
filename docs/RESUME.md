@@ -2,7 +2,9 @@
 
 Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-hosting in `docs/self-hosting.md`. Keep this file current: what works, what has been verified, and what comes next in priority order.
 
-## State (2026-12-02)
+## State (2026-12-22)
+
+**Plans with a purpose (2026-12-22):** a plan now records the deadline each course's time serves, the course that matters most and the work that day chose. `PlanResult` is the one verdict behind Today, the check-in, Review, the assistant and the API (see DECISIONS, "Planning"). The same change fixed four bugs: old deadlines hid upcoming ones, the assistant couldn't see every course's coursework, Today, the check-in and Review disagreed about the same day, and changing the timezone moved past study to other dates. The upgrade adds columns and fills `day_plans.item_ids` from the change log. Backups made before it can't be restored into this version. The new prompts have only been tested with the fake provider: run `SCENARIO=checkin script/agent_eval/run`, which now checks that the evening focus reaches the plan.
 
 **Integrations:** Settings issues one-time, scoped, revocable client tokens. The v1 API provides study-day state, timer start/stop, a resumable metadata-only SSE stream and expiring external context feeds. The owner can inspect feed text in Settings. Restore clears tokens. See the [client skill](integrations/studytrack-client/SKILL.md) and [OpenAPI contract](integrations/studytrack-client/references/openapi.yaml).
 
@@ -12,7 +14,7 @@ Product rules are in `docs/DECISIONS.md`, conventions in `AGENTS.md`, and self-h
 
 **Integration smoke test:** Over private HTTPS, a read token issued in Settings could read the study-day state. After revocation, the same token returned HTTP 401.
 
-**Verification:** 253 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
+**Verification:** 310 Rails tests, RuboCop, Brakeman and the full browser check passed. The previous deployed image passed a disposable end-to-end backup download, HTTP restore, automatic container restart, safeguard verification, and container replacement with its volume retained. Repeat this with `script/deploy_check` on a Docker host. The Rails development instance also served an integrity-checked backup over private HTTPS.
 
 **The core loop works end to end in Rails:** 2-step setup (study day + verified provider key) leading into agent-led course setup (`/onboarding`), Today, the timer, the check-in turning into a chat, Re-plan today, What now?, the course pages with syllabus import, Review, Settings, backup and restore.
 
@@ -65,7 +67,7 @@ Tool descriptions now explain `replan_day`'s patch semantics and the commitment 
 - **First real onboarding (2026-12-07, GLM 5.3, migrated from the old tracker):** data matched the old app except 5 TEK deadlines duplicated after a paste was cut at 16,000 characters; those were deleted. Fixed on the branch: honest composer limit, collapsed long messages, live change count, Undo all, duplicate-deadline guard, `request_commitment_delete`, onboarding context with every commitment, migrated outcomes kept off Today's card, and a completion prompt that resolves bulk requests to records instead of refusing. Still to watch: the agent turned old per-item pace targets into `due_on`, so ~47 ECON sections now show past dates; `mark_items` takes at most 50 labels per call.
 
 - Two `replan_day` calls in one turn create two events, so Undo reverts only the last one.
-- The manual plan editor works but is plain: one big input per course.
+- The manual plan editor works but is plain: a deadline and minutes per course, then every open item in one list.
 - Today needs a scroll at 1440×900, so the What now? and self-evaluation cards sit below the fold.
 
 ## UI review

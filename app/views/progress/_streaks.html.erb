@@ -1,4 +1,4 @@
-<%# Streaks of meeting the plan, the share of planned time met, and earned milestones. Yellow like
+<%# Streaks of keeping the plan, the share of it kept, and earned milestones. Yellow like
     Today's self-evaluation card: this is the page's celebration. %>
 <% streak = overview.current_streak %>
 <% best = overview.best_streak %>
@@ -18,7 +18,7 @@
   </div>
   <p class="mt-2 text-xs leading-5">
     <% if streak.nil? || streak.days.zero? %>
-      Meet a day’s plan to start a streak. Rest days never break one.
+      Keep a day’s plan to start a streak. Rest days never break one.
     <% elsif best.days > streak.days %>
       Best in <%= overview.span_label %>: <%= best.days %> days, <%= review_range_label(best.from, best.to) %>.
     <% else %>
@@ -26,7 +26,7 @@
     <% end %>
   </p>
 
-  <dl class="mt-5 grid gap-3 border-t border-highlight-foreground/20 pt-4" aria-label="Planned time met">
+  <dl class="mt-5 grid gap-3 border-t border-highlight-foreground/20 pt-4" aria-label="Share of the plan kept">
     <% [["Last 7 days", week_share], ["Last 4 weeks", month_share]].each do |label, share| %>
       <div class="grid grid-cols-[6.5rem_minmax(0,1fr)_3rem] items-center gap-3" data-review-share>
         <dt class="text-xs font-semibold"><%= label %></dt>
@@ -37,7 +37,7 @@
       </div>
     <% end %>
   </dl>
-  <p class="mt-3 text-[11px] leading-4">Share of planned time studied, each course counted up to its own target.</p>
+  <p class="mt-3 text-[11px] leading-4">Share of the plan kept. Finished work counts in full, extra time doesn’t.</p>
 
   <div class="mt-5 border-t border-highlight-foreground/20 pt-4">
     <h3 class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em]">Milestones</h3>

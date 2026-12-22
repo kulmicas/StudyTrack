@@ -2,10 +2,14 @@ module Ops
   class ReplanDay < Command
     class Conflict < Rejected; end
 
-    def call(study_date:, operation_id:, expected_revision:, entries:, item_ids: nil, decision: nil)
+    # entries patch courses: { course_id:, minutes:, nudge:, commitment_id: }, where minutes nil removes
+    # the course. item_ids replaces the chosen work. matters_most names the one course the day is
+    # judged by, or nil for none. Left out, it keeps the current one, or follows the owner's evening
+    # answer when that is newer than the plan.
+    def call(study_date:, operation_id:, expected_revision:, entries:, item_ids: nil, decision: nil, matters_most: :keep)
       validate_request!(operation_id, expected_revision, decision)
       @operation_id = operation_id
-      request = [ study_date, expected_revision, entries, item_ids, decision ].as_json
+      request = [ study_date, expected_revision, entries, item_ids, decision, *([ matters_most ] unless matters_most == :keep) ].as_json
       transaction do
         prior = Event.find_by(operation_id:, entity_type: "DayPlan")
         return replay(prior, request) if prior
@@ -20,9 +24,20 @@ module Ops
 
           entries = plan.allocations.map { |row| { course_id: row.course_id, minutes: nil } }
           item_ids = []
+          matters_most = nil
         end
-        apply_allocations(plan, entries)
-        apply_items(plan, item_ids) if item_ids
+        rows = assign_allocations(plan, entries)
+        chosen = plan.item_ids
+        if item_ids
+          apply_items(plan, item_ids)
+          plan.item_ids = plan.items.ids
+        end
+        focus = plan.check_in_focus if matters_most == :keep
+        focus = nil unless focus && rows[focus.focus_course_id]&.minutes.to_i.positive?
+        rows[focus.focus_course_id].commitment ||= focus.tomorrow_focus_commitment if focus
+        judge_by_time(rows, dropped: chosen - plan.item_ids)
+        rows.each_value { |row| save(row) }
+        apply_priority(plan, matters_most, focus)
         after = plan.selection
         plan.rest = decision == "rest" if decision || after != before
         if decision == "agree" && after["allocations"].empty? && after["item_ids"].empty?
@@ -63,25 +78,46 @@ module Ops
         event.operation_data.fetch("result")
       end
 
-      def apply_allocations(plan, entries)
+      # The day's allocations by course with the entries applied, not yet saved: each row is saved once
+      # per edit, so Undo can reverse it. Removed courses are deleted here.
+      def assign_allocations(plan, entries)
         ids = entries.map { |entry| entry.fetch(:course_id) }
         allowed = Course.active.or(Course.where(id: plan.allocations.select(:course_id)))
         unless ids.uniq == ids && allowed.where(id: ids).count == ids.size
           raise Rejected, "Choose distinct courses from this plan or your active courses."
         end
 
+        rows = plan.allocations.index_by(&:course_id)
         entries.each do |entry|
-          row = plan.allocations.find_or_initialize_by(course_id: entry.fetch(:course_id))
-          minutes = entry.fetch(:minutes)
-          if minutes.nil?
-            delete(row) if row.persisted?
-          else
-            row.minutes = minutes
-            row.nudge = entry[:nudge] if entry.key?(:nudge)
-            if row.will_save_change_to_nudge? && row.nudge.to_s.length > 240
-              raise Rejected, "Use a starting point of up to 240 characters."
-            end
-            save(row)
+          course_id, minutes = entry.values_at(:course_id, :minutes)
+          if entry.fetch(:minutes).nil?
+            row = rows.delete(course_id)
+            delete(row) if row
+            next
+          end
+
+          row = rows[course_id] ||= Allocation.new(study_date: plan.study_date, course_id:)
+          row.minutes = minutes
+          row.nudge = entry[:nudge] if entry.key?(:nudge)
+          row.commitment_id = entry[:commitment_id] if entry.key?(:commitment_id)
+          if row.will_save_change_to_nudge? && row.nudge.to_s.length > 240
+            raise Rejected, "Use a starting point of up to 240 characters."
+          end
+        end
+        rows
+      end
+
+      # Chosen work decides whether a course is done, unless this edit changes the course after all of
+      # its remaining work is done. The time it gets now is then for something else.
+      def judge_by_time(rows, dropped:)
+        work = Item.planned_on(rows.values.first.study_date).includes(:commitment, :list).group_by { |item| item.list.course_id } if rows.any?
+        dropped_from = Item.where(id: dropped).joins(:list).pluck("lists.course_id")
+        rows.each do |course_id, row|
+          items = work.fetch(course_id, [])
+          if items.empty? || !items.all?(&:done?)
+            row.work_decides = true
+          elsif row.will_save_change_to_minutes? || dropped_from.include?(course_id)
+            row.work_decides = false
           end
         end
       end
@@ -108,6 +144,16 @@ module Ops
 
         selected.reject { |item| ids.include?(item.id) }.each { |item| schedule(item, nil) }
         items.each { |item| schedule(item, plan.study_date) }
+      end
+
+      def apply_priority(plan, course_id, focus)
+        on_plan = plan.target_course_ids
+        if course_id == :keep
+          course_id = focus ? focus.focus_course_id : plan.priority_course_id
+        elsif course_id && !on_plan.include?(course_id)
+          raise Rejected, "Give the course that matters most some time or work in this plan."
+        end
+        plan.priority_course_id = (course_id if on_plan.include?(course_id))
       end
 
       def schedule(item, date)

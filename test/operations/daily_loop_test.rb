@@ -11,7 +11,7 @@ class DailyLoopTest < ActiveSupport::TestCase
     @item = @list.items.create!(label: "Lab 3 report", due_on: @date + 2, source: "material", source_ref: "Lab manual §3")
   end
 
-  test "replanning after a timer keeps the agreed targets and due dates and compensates as a group" do
+  test "replanning after a timer keeps the first agreed plan as a fact and compensates as a group" do
     edit("owner", 0, "first", 60, [ @item.id ], decision: "agree")
     start = @day.boundary(@date)
     StudySession.create!(course: @course, started_at: start, ended_at: start + 20.minutes, source: "manual")
@@ -21,9 +21,9 @@ class DailyLoopTest < ActiveSupport::TestCase
     assert_equal 60, baseline.fetch("allocations").sole.fetch("minutes")
     assert_equal [ @item.id ], baseline.fetch("item_ids")
     snapshot = CheckInFacts.new(study_day: @day, date: @date).snapshot
-    assert_equal [ 60, 20 ], snapshot.values_at("planned_minutes", "clocked_minutes")
-    assert_equal [ @item.id ], snapshot.fetch("planned_items").pluck("id")
-    assert_empty snapshot.fetch("current_plan").fetch("item_ids")
+    assert_equal [ 0, 20 ], snapshot.values_at("planned_minutes", "clocked_minutes"), "the day is judged by the plan as it stands"
+    assert_empty snapshot.fetch("planned_items")
+    assert_equal baseline, snapshot.fetch("first_agreed_plan")
     assert_equal [ 20, 40, 0 ], result.fetch("remaining").sole.values_at("recorded", "before", "after")
     assert_equal result, edit("agent:test", 1, "disruption", 0, [])
     assert_equal 1, Event.by_agent.where(entity_type: "DayPlan").count
@@ -47,6 +47,10 @@ class DailyLoopTest < ActiveSupport::TestCase
     assert_equal @date + 1, @item.reload.planned_on
     assert_empty DayPlan.for_date(@date).items
     assert_equal [ @item.id ], DayPlan.for_date(@date + 1).items.ids
+    today = PlanResult.for_date(study_day: @day, date: @date, activity: DayActivity.new(study_day: @day, date: @date))
+    assert_equal [ 1, 0, false ], [ today.targets.sole.items, today.targets.sole.items_done, today.kept? ],
+      "moving unfinished work on never makes today look finished"
+    assert_equal "Agreed plan", DayPlan.for_date(@date).label
 
     # An item already planned for tomorrow stays out of today until it is cleared there.
     error = assert_raises(Ops::Command::Rejected) do

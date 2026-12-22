@@ -109,13 +109,17 @@ class AgentContext
       activity = activities.fetch(@today)
       allocations = plan.allocations.to_a
       ids = allocations.map(&:course_id) | activity.seconds_by_course.keys | Array(running_session&.course_id)
+      result = results.fetch(@today)
       rows = Course.where(id: ids).order(:name, :id).map do |course|
+        target = result.target(course.id)
         allocation = allocations.find { |row| row.course_id == course.id }
         planned = allocation&.minutes || 0
         recorded = activity.minutes_for(course)
         { "course_id" => course.id, "course" => course.name, "planned_minutes" => planned,
           "recorded_minutes" => recorded, "remaining_minutes" => [ planned - recorded, 0 ].max,
-          "starting_point" => allocation&.nudge }
+          "starting_point" => allocation&.nudge, "kept" => target&.kept? || false,
+          "matters_most" => target&.matters_most || false,
+          "deadline" => target&.commitment && deadline_row(target.commitment) }
       end
 
       {
@@ -125,6 +129,7 @@ class AgentContext
         "planned_minutes" => rows.sum { |row| row["planned_minutes"] },
         "recorded_minutes" => activity.total_minutes,
         "remaining_minutes" => rows.sum { |row| row["remaining_minutes"] },
+        "plan_kept" => (result.kept? if result.any?),
         "courses" => rows,
         "focus_items" => plan.items.includes(:commitment, list: :course).map { |item| item_row(item) },
         "running_timer" => running_timer,
@@ -163,12 +168,16 @@ class AgentContext
           "planned_minutes" => planned, "recorded_minutes" => (recorded / 60).floor,
           "open_items" => open_items.fetch(course.id, 0),
           "next_deadlines" => Array(deadlines[course.id]).first(LIMITS[:deadlines_per_course]).map do |commitment|
-            { "id" => commitment.id, "title" => commitment.title, "kind" => commitment.kind,
-              "due_on" => commitment.due_on.iso8601, "due_time" => commitment.due_time,
-              "days_left" => commitment.display_days_left(@study_day, now: @now) }
+            deadline_row(commitment)
           end
         }
       end
+    end
+
+    def deadline_row(commitment)
+      { "id" => commitment.id, "title" => commitment.title, "kind" => commitment.kind,
+        "due_on" => commitment.due_on.iso8601, "due_time" => commitment.due_time,
+        "days_left" => commitment.display_days_left(@study_day, now: @now) }
     end
 
     # Active courses, plus archived ones with planned or recorded time in the window.
@@ -191,7 +200,8 @@ class AgentContext
           "date" => date.iso8601, "weekday" => date.strftime("%a"), "today" => date == @today,
           "day_state" => plan.state(activity:),
           "planned_minutes" => planned_by_date.fetch(date, {}).values.sum,
-          "agreed_minutes" => plan.baseline&.fetch("allocations")&.sum { |row| row.fetch("minutes") },
+          "agreed_minutes" => plan.agreed_minutes,
+          "plan_kept" => (results.fetch(date).kept? if results.fetch(date).any?),
           "recorded_minutes" => activity.total_minutes,
           "sessions" => activity.sessions.size,
           "check_in" => check_in && { "rating" => check_in.my_rating, "rating_word" => check_in.rating_word,
@@ -248,7 +258,7 @@ class AgentContext
     def recorded_minutes(date) = activities.fetch(date).total_minutes
 
     def missed?(date)
-      planned_minutes(date).positive? && recorded_minutes(date).zero? && !plans[date]&.rest?
+      planned_minutes(date).positive? && recorded_minutes(date).zero? && !plans[date]&.rest? && !results.fetch(date).kept?
     end
 
     def empty?(date)
@@ -410,6 +420,10 @@ class AgentContext
 
     def plans
       @plans ||= DayPlan.where(study_date: @previous_first..@today).index_by(&:study_date)
+    end
+
+    def results
+      @results ||= PlanResult.for_dates(study_day: @study_day, activities:)
     end
 
     # The day's plan as it stands now: current allocations by date and course.

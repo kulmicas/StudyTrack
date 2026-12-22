@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   create_table "agent_confirmations", force: :cascade do |t|
     t.integer "agent_turn_id", null: false
     t.string "action", null: false
@@ -69,6 +69,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.text "nudge"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "commitment_id"
+    t.boolean "work_decides", default: true, null: false
+    t.index ["commitment_id"], name: "index_allocations_on_commitment_id"
     t.index ["course_id"], name: "index_allocations_on_course_id"
     t.index ["study_date", "course_id"], name: "index_allocations_on_study_date_and_course_id", unique: true
     t.check_constraint "typeof(minutes) = 'integer' AND minutes BETWEEN 0 AND 1440", name: "valid_allocation_minutes"
@@ -159,6 +162,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.boolean "rest", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "priority_course_id"
+    t.json "item_ids", default: [], null: false
+    t.index ["priority_course_id"], name: "index_day_plans_on_priority_course_id"
     t.index ["study_date"], name: "index_day_plans_on_study_date", unique: true
   end
 
@@ -462,6 +468,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.text "ai_replan_model"
     t.text "ai_setup_model"
     t.datetime "tour_dismissed_at"
+    t.json "past_study_days", default: [], null: false
     t.check_constraint "id = 1", name: "only_one_owner"
     t.check_constraint "rollover_hour BETWEEN 0 AND 23", name: "valid_rollover_hour"
   end
@@ -469,6 +476,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   add_foreign_key "agent_confirmations", "agent_turns"
   add_foreign_key "agent_conversations", "users"
   add_foreign_key "agent_turns", "agent_conversations"
+  add_foreign_key "allocations", "commitments", on_delete: :nullify
   add_foreign_key "allocations", "courses"
   add_foreign_key "check_ins", "commitments", column: "tomorrow_focus_commitment_id", on_delete: :nullify
   add_foreign_key "check_ins", "courses", column: "tomorrow_focus_course_id", on_delete: :nullify
@@ -476,6 +484,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   add_foreign_key "commitment_evidences", "commitments", column: "submission_id"
   add_foreign_key "commitment_evidences", "items"
   add_foreign_key "commitments", "courses"
+  add_foreign_key "day_plans", "courses", column: "priority_course_id", on_delete: :nullify
   add_foreign_key "events", "agent_turns"
   add_foreign_key "events", "events", column: "reverts_event_id"
   add_foreign_key "items", "commitments"

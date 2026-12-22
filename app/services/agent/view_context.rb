@@ -3,6 +3,10 @@ module Agent
     SESSION_NOTE_LIMIT = 8
     SESSION_NOTE_LENGTH = 200
     ONBOARDING_COMMITMENTS = 150
+    LISTS = 24
+    PLANNED_ITEMS = 24
+    UPCOMING_COMMITMENTS = 16
+    OVERDUE_COMMITMENTS = 6
 
     attr_reader :today
 
@@ -20,8 +24,11 @@ module Agent
       when "courses"
         return { view: "courses", courses: planning[:courses] }
       when "progress"
-        return { view: "progress", days: (today - 6..today).map { |date|
-          { date:, planned_minutes: Allocation.where(study_date: date).sum(:minutes), recorded_minutes: activity(date).total_minutes }
+        activities = (today - 6..today).index_with { |date| activity(date) }
+        results = PlanResult.for_dates(study_day: @study_day, activities:)
+        return { view: "progress", days: activities.map { |date, activity|
+          { date:, planned_minutes: results[date].minutes, recorded_minutes: activity.total_minutes,
+            plan_kept: (results[date].kept? if results[date].any?) }
         } }
       end
       { view: "today", **planning }
@@ -55,8 +62,10 @@ module Agent
     def check_in(date:, tomorrow_revision:)
       facts = CheckInFacts.new(study_day: @study_day, date:, now: @now)
       courses = Course.active.order(:id).limit(24).to_a
-      lists = List.active.where(course_id: courses.map(&:id)).order(:course_id, :position, :id).limit(16).to_a
-      open_items = Item.open.where(list_id: lists.map(&:id)).order(:position, :id).group_by(&:list_id)
+      open_items = Item.open.joins(:list).merge(List.active).where(lists: { course_id: courses.map(&:id) })
+        .order(:position, :id).group_by(&:list_id)
+      open_lists = List.where(id: open_items.keys)
+      lists = fair_share(open_lists, LISTS)
       record = CheckIn.for_date(date)
       {
         study_date: date,
@@ -67,16 +76,18 @@ module Agent
         answers: record && check_in_answers(record),
         day: facts.snapshot.except("study_date"),
         retrospective_session_notes: retrospective_session_notes(facts.activity),
-        slipped_items: Item.open.where(list_id: lists.map(&:id), planned_on: ...date).order(:planned_on).limit(10)
-          .map { |item| item_details(item) },
+        slipped_items: open_items.values.flatten.select { |item| item.planned_on && item.planned_on < date }
+          .sort_by { |item| [ item.planned_on, item.id ] }.last(10).map { |item| item_details(item) },
         courses: courses.map { |course| course_details(course) },
         lists: lists.map { |list|
           list.slice(:id, :course_id, :display, :target_on).merge(name: list.name.truncate(100),
-            next_open: open_items.fetch(list.id, []).first(6).map { |item| item_details(item) })
+            open: open_items.fetch(list.id).size,
+            next_open: open_items.fetch(list.id).first(6).map { |item| item_details(item) })
         },
-        commitments_next_14_days: Commitment.where(course_id: courses.map(&:id), due_on: ..date + 14).upcoming
-          .by_cutoff(@study_day).first(10).map { |commitment| commitment_details(commitment) },
+        **deadlines(courses.map(&:id)),
+        not_shown: not_shown(lists: open_lists.size - lists.size),
         tomorrow_allocations: Allocation.where(study_date: date + 1).order(:course_id).map { |row| allocation_details(row) },
+        tomorrow_matters_most_course_id: DayPlan.for_date(date + 1).priority_course_id,
         standing_preferences: standing_preferences,
         # Context for noticing patterns in the retrospective; never for sizing a plan.
         recent_check_ins: CheckIn.where(study_date: date - 7...date).order(:study_date)
@@ -91,6 +102,7 @@ module Agent
       activity = activity(today)
       plan = DayPlan.for_date(today)
       targets = Allocation.where(study_date: today).index_by(&:course_id)
+      result = PlanResult.for_date(study_day: @study_day, date: today, activity:)
       running = StudySession.running.first
       courses = Course.active.order(:id).limit(24).to_a
       done_today = plan.items.includes(:commitment).select(&:done?).map(&:id)
@@ -102,9 +114,10 @@ module Agent
           today_revision: plan.revision,
           courses: courses.map { |course|
             target = targets[course.id]&.minutes
-            recorded = activity.minutes_for(course)
-            { course_id: course.id, name: course.name.truncate(120), target_minutes: target, recorded_minutes: recorded,
-              remaining_minutes: target && [ target - recorded, 0 ].max, running: running&.course_id == course.id }
+            goal = result.target(course.id)
+            { course_id: course.id, name: course.name.truncate(120), target_minutes: target,
+              recorded_minutes: activity.minutes_for(course), remaining_minutes: goal ? goal.minutes_left : target && 0,
+              kept: goal&.kept? || false, matters_most: goal&.matters_most || false, running: running&.course_id == course.id }
           },
           finished_item_ids: done_today,
           running_timer: running && { course_id: running.course_id, elapsed_minutes: ((@now - running.started_at) / 60).floor }
@@ -192,8 +205,12 @@ module Agent
       def plan_details(dates)
         dates.map do |date|
           plan = DayPlan.for_date(date)
-          { study_date: date, revision: plan.revision, state: plan.state(activity: activity(date)),
-            selected_item_ids: plan.items.limit(200).ids, baseline: plan.baseline }
+          activity = activity(date)
+          result = PlanResult.for_date(study_day: @study_day, date:, activity:)
+          { study_date: date, revision: plan.revision, state: plan.state(activity:),
+            selected_item_ids: plan.items.limit(200).ids, matters_most_course_id: plan.priority_course_id,
+            kept_course_ids: result.targets.select(&:kept?).map(&:course_id), plan_kept: (result.kept? if result.any?),
+            first_agreed_plan: plan.baseline }
         end
       end
 
@@ -202,21 +219,52 @@ module Agent
       end
 
       def coursework(course_ids, dates, item_samples: false)
-        lists = List.active.where(course_id: course_ids).order(:id).limit(12).to_a
-        items_by_list = Item.where(list_id: lists.map(&:id), archived_at: nil).includes(:commitment).group_by(&:list_id)
+        items_by_list = Item.where(archived_at: nil).joins(:list).merge(List.active).where(lists: { course_id: course_ids })
+          .includes(:commitment).order(:position, :id).group_by(&:list_id)
+        filled_lists = List.where(id: items_by_list.keys)
+        lists = fair_share(filled_lists, LISTS)
         planned = Item.open.where(list_id: List.active.where(course_id: course_ids), planned_on: dates)
-          .reorder(:planned_on, :id).limit(12)
-        commitments = Commitment.where(course_id: course_ids).upcoming.by_cutoff(@study_day).first(10)
+          .reorder(:planned_on, :id)
         resolved_today = Commitment.where(course_id: course_ids, resolved_at: @study_day.interval(today))
           .order(resolved_at: :desc).limit(10)
 
         {
           lists: lists.map { |list| list_details(list, items_by_list.fetch(list.id, []), item_samples:) },
-          planned_items: planned.map { |item| item_details(item) },
-          commitments: commitments.map { |commitment| commitment_details(commitment) },
+          planned_items: planned.limit(PLANNED_ITEMS).map { |item| item_details(item) },
+          **deadlines(course_ids),
+          not_shown: not_shown(lists: filled_lists.size - lists.size, planned_items: [ planned.count - PLANNED_ITEMS, 0 ].max),
           # Today's "Coming up" card also lists these, so the owner may ask about them.
           resolved_today: resolved_today.map { |commitment| commitment_details(commitment).merge(outcome: commitment.outcome) }
         }
+      end
+
+      # Lists in course order, sharing the limit between courses so a long course never hides another.
+      def fair_share(lists, limit)
+        by_course = lists.order(:course_id, :position, :id).group_by(&:course_id).values
+        rounds = by_course.map(&:size).max.to_i
+        shared = rounds.times.flat_map { |index| by_course.filter_map { |rows| rows[index] } }.first(limit)
+        shared.sort_by { |list| [ list.course_id, list.position, list.id ] }
+      end
+
+      # What is still ahead and what is past due without an outcome, limited separately so old
+      # deadlines never hide the next exam. Every course's next deadline is always included.
+      def deadlines(course_ids)
+        open = Commitment.where(course_id: course_ids).upcoming.includes(:items).by_cutoff(@study_day)
+        overdue, upcoming = open.partition { |commitment| commitment.overdue?(@study_day, now: @now) }
+        shown = (upcoming.uniq(&:course_id) | upcoming.first(UPCOMING_COMMITMENTS)).sort_by { |row| upcoming.index(row) }
+        @deadlines_not_shown = { commitments: upcoming.size - shown.size,
+          overdue_commitments: [ overdue.size - OVERDUE_COMMITMENTS, 0 ].max }
+        { commitments: shown.map { |commitment| commitment_details(commitment).merge(runway(commitment)) },
+          overdue_commitments: overdue.last(OVERDUE_COMMITMENTS).map { |commitment| commitment_details(commitment) } }
+      end
+
+      # Counts of records left out of this context, so the assistant never mistakes a limit for "none".
+      def not_shown(**counts) = counts.merge(@deadlines_not_shown).select { |_, count| count.positive? }
+
+      def runway(commitment)
+        days_left = commitment.display_days_left(@study_day, now: @now)
+        runway = Runway.for(commitment, items: commitment.items.reject(&:archived_at), days_left:)
+        { days_left:, work: runway && { open: runway.open, total: runway.total, needed_per_day: runway.per_day } }.compact
       end
 
       def list_details(list, items, item_samples:)
@@ -249,7 +297,7 @@ module Agent
       end
 
       def allocation_details(row)
-        row.slice(:study_date, :course_id, :minutes).merge(nudge: row.nudge&.truncate(240))
+        row.slice(:study_date, :course_id, :minutes, :commitment_id).merge(nudge: row.nudge&.truncate(240))
       end
 
       def activity(date)

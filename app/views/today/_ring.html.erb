@@ -1,5 +1,5 @@
 <%# Ring timer. The ring (v2 prototype): one arc per planned course, sized by its share of the plan,
-    a grey track filled in the course colour up to studied / planned. No plan: a dashed grey ring.
+    a grey track filled in the course colour by its progress, full once its work or time is done. No plan: a dashed grey ring.
     The centre holds the single timer: elapsed time from the server start (ticked by study-clock)
     and Stop, or a course select and Start. %>
 <% arcs = dashboard.ring_arcs %>
@@ -48,11 +48,10 @@
       <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.1em] text-muted-foreground"><%= total.positive? ? "Studied today" : "Ready when you are" %></p>
       <p class="mt-0.5 text-[26px] font-semibold leading-8 tabular-nums tracking-tight text-foreground"><%= minutes_label(total) %></p>
       <% if @courses.any? %>
-        <% suggested = @allocations.find { |allocation| allocation.minutes > @activity.minutes_for(allocation.course) && allocation.course.archived_at.nil? }&.course_id %>
         <%= form_with url: timers_path, class: "mt-1 flex flex-col items-center" do |form| %>
           <label class="relative flex w-[124px] items-center">
             <span class="sr-only">Course for the timer</span>
-            <%= form.collection_select :course_id, @courses, :id, :name, { selected: suggested || @allocations.first&.course_id },
+            <%= form.collection_select :course_id, @courses, :id, :name, { selected: dashboard.next_course&.id || @allocations.first&.course_id },
                   class: "h-7 max-w-[124px] w-full cursor-pointer appearance-none truncate rounded-md bg-transparent py-0 pl-1.5 pr-5 text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" %>
             <%= icon "chevron-down", class: "pointer-events-none absolute right-1 size-3.5 text-muted-foreground" %>
           </label>

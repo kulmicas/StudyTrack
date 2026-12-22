@@ -7,16 +7,18 @@
 #   TodayStatusLine.new(context).rule  # => :plan_progress
 class TodayStatusLine
   # running_course/running_minutes: the running timer, if any (minutes from server start time).
-  # planned_minutes/studied_minutes: today's allocations and DayActivity total.
+  # planned_minutes/studied_minutes: today's allocations and DayActivity total. courses_planned,
+  # minutes_left, percent, plan_complete: from today's PlanResult.
+  # matters_most: { course:, kept:, minutes_left:, items_left:, deadline:, days_left: }, or nil.
   # due_soon: { title:, course:, days_left:, logged_minutes: } for the nearest commitment due within
   #   DUE_SOON_DAYS whose course has under LITTLE_LOGGED minutes in the last 7 days; nil otherwise.
   # evening/check_in_open: it is evening and today's check-in hasn't been sent.
   # rest_day/plan_exists: from DayPlan. sessions_today: any session overlaps today.
   Context = Data.define(:date, :running_course, :running_minutes, :planned_minutes, :studied_minutes,
-    :courses_planned, :due_soon, :evening, :check_in_open, :rest_day, :plan_exists, :sessions_today, :has_courses) do
+    :courses_planned, :minutes_left, :percent, :plan_complete, :matters_most, :due_soon, :evening, :check_in_open, :rest_day, :plan_exists, :sessions_today, :has_courses) do
     def self.build(**facts)
       new(running_course: nil, running_minutes: 0, planned_minutes: 0, studied_minutes: 0, courses_planned: 0,
-        due_soon: nil, evening: false, check_in_open: false, rest_day: false, plan_exists: false,
+        minutes_left: 0, percent: nil, plan_complete: false, matters_most: nil, due_soon: nil, evening: false, check_in_open: false, rest_day: false, plan_exists: false,
         sessions_today: false, has_courses: true, **facts)
     end
   end
@@ -30,10 +32,13 @@ class TodayStatusLine
     [ :no_courses, ->(c) { !c.has_courses } ],
     [ :check_in_due, ->(c) { c.evening && c.check_in_open } ],
     [ :rest_day, ->(c) { c.rest_day } ],
-    [ :due_soon, ->(c) { c.due_soon.present? } ],
-    [ :plan_done, ->(c) { c.planned_minutes.positive? && c.studied_minutes >= c.planned_minutes } ],
-    [ :plan_progress, ->(c) { c.planned_minutes.positive? && c.studied_minutes.positive? } ],
-    [ :plan_ready, ->(c) { c.planned_minutes.positive? } ],
+    # What matters most today comes before other deadlines, unless one is due by tomorrow.
+    [ :due_soon, ->(c) { c.due_soon && (c.due_soon[:days_left] <= 1 || c.matters_most.nil? || c.matters_most[:kept]) } ],
+    [ :matters_most, ->(c) { c.matters_most && !c.matters_most[:kept] } ],
+    [ :plan_done, ->(c) { c.plan_complete } ],
+    [ :day_kept, ->(c) { c.matters_most&.fetch(:kept) } ],
+    [ :plan_progress, ->(c) { c.percent.to_i.positive? } ],
+    [ :plan_ready, ->(c) { c.percent && c.planned_minutes.positive? } ],
     [ :studying_unplanned, ->(c) { c.sessions_today } ],
     [ :no_plan, ->(_c) { true } ]
   ].freeze
@@ -63,6 +68,16 @@ class TodayStatusLine
       "%{title} is due %{when}, with %{logged} on %{course} this week. Worth some time today.",
       "%{title} lands %{when}. %{course} has had %{logged} this week, so start there.",
       "%{when_cap}: %{title}. Only %{logged} on %{course} this week."
+    ],
+    matters_most: [
+      "%{focus} matters most today%{focus_for}: %{focus_left} to go.",
+      "Keep %{focus} and today counts%{focus_for}: %{focus_left} to go.",
+      "Today is about %{focus}%{focus_for}. %{focus_left} to go."
+    ],
+    day_kept: [
+      "%{focus} is done, and that’s what mattered most. The rest is a bonus.",
+      "What mattered most is done: %{focus}. Today counts.",
+      "Today counts: %{focus} is done. Keep going if you have it in you."
     ],
     plan_done: [
       "Today’s plan is done: %{studied} logged. Anything more is a bonus.",
@@ -122,12 +137,27 @@ class TodayStatusLine
       {
         course: context.running_course, running: minutes_text(context.running_minutes),
         studied: minutes_text(context.studied_minutes), planned: minutes_text(context.planned_minutes),
-        remaining: minutes_text([ context.planned_minutes - context.studied_minutes, 0 ].max),
-        percent: context.planned_minutes.positive? ? (100 * context.studied_minutes / context.planned_minutes).clamp(0, 100) : 0,
+        remaining: minutes_text(context.minutes_left), percent: context.percent,
+        focus: context.matters_most&.fetch(:course), focus_for:, focus_left:,
         courses: context.courses_planned == 1 ? "1 course" : "#{context.courses_planned} courses",
         title: due[:title], when: when_label, when_cap: when_label.to_s.upcase_first,
         logged: minutes_text(due[:logged_minutes].to_i)
       }.transform_values(&:to_s)
+    end
+
+    # ", for PS4 due tomorrow", when the time serves a deadline.
+    def focus_for
+      focus = context.matters_most
+      return if focus.nil? || focus[:deadline].nil? || focus[:days_left].negative?
+
+      ", for #{focus[:deadline]} due #{due_label(focus[:days_left])}"
+    end
+
+    def focus_left
+      focus = context.matters_most or return
+      return minutes_text(focus[:minutes_left]) if focus[:minutes_left].positive?
+
+      focus[:items_left] == 1 ? "1 item" : "#{focus[:items_left]} items"
     end
 
     def due_label(days)

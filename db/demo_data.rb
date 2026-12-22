@@ -58,7 +58,8 @@ class DemoData
     load_coursework
     load_older_history
     load_history
-    plan(@today, [ 60, 60, 30, 20 ], picks: @today_items, decision: "agree")
+    plan(@today, [ 60, 60, 30, 20 ], picks: @today_items, decision: "agree", matters_most: @linear.id,
+      deadlines: { @linear => "PS4 Determinants", @organic => "Lab report 5" })
     Ops::MarkItems.call(actor: "owner", list_id: @textbook.id,
       labels: [ "2.1 Determinants in-text questions" ], done_on: @today, today: @today)
     @owner
@@ -188,11 +189,14 @@ class DemoData
         my_words: (rating == 2 ? "The lab report split my afternoon. I kept the problem set and cut studio time." : nil))
     end
 
-    def plan(date, minutes, picks: [], decision: nil, revision: 0)
+    def plan(date, minutes, picks: [], decision: nil, revision: 0, matters_most: :keep, deadlines: {})
       entries = [ @linear, @organic, @software, @history ].zip(minutes).filter_map do |course, target|
-        { course_id: course.id, minutes: target } if target
+        next unless target
+
+        { course_id: course.id, minutes: target,
+          commitment_id: deadlines[course] && course.commitments.find_by!(title: deadlines[course]).id }.compact
       end
       Ops::ReplanDay.call(actor: "owner", study_date: date, operation_id: "demo-#{date}-#{revision}",
-        expected_revision: revision, entries:, item_ids: picks, decision:)
+        expected_revision: revision, entries:, item_ids: picks, decision:, matters_most:)
     end
 end

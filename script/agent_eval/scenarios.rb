@@ -91,6 +91,7 @@ class AgentEvaluation
       budgets = Allocation.where(study_date: date + 1).pluck(:course_id, :minutes).to_h
       check(budgets.fetch(algebra.id, 0) >= budgets.fetch(chemistry.id, 0) && budgets.fetch(chemistry.id, 0).positive?,
         "Both deadlines get time and the owner's selected focus gets at least as much.")
+      check(DayPlan.for_date(date + 1).priority_course_id == algebra.id, "The selected focus is what matters most in the plan.")
       turn
     end
 

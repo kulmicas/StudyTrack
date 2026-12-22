@@ -66,6 +66,20 @@ class ReviewOverviewTest < ActiveSupport::TestCase
     assert_equal 3, overview().current_streak.days, "today joins once its plan is met"
   end
 
+  test "a re-planned day is judged by the new plan, and 59 of 60 minutes is not a miss" do
+    plan(@today - 2, 180)
+    Ops::ReplanDay.call(actor: "owner", study_date: @today - 2, operation_id: "sick", expected_revision: 1,
+      entries: [ { course_id: @math.id, minutes: 60 } ])
+    session(@math, at(@today - 2), 59)
+    plan(@today - 1, 60)
+    session(@math, at(@today - 1), 53)
+
+    days = overview.days.index_by(&:date)
+    assert days[@today - 2].kept?
+    assert_not days[@today - 1].kept?
+    assert_equal 60, overview.this_week.planned - 60, "the re-planned hour counts, not the first three"
+  end
+
   test "a day with no plan and no study ends the streak" do
     plan(@today - 3, 30)
     session(@math, at(@today - 3), 30)
@@ -75,13 +89,13 @@ class ReviewOverviewTest < ActiveSupport::TestCase
     assert_equal 1, overview.current_streak.days
   end
 
-  test "planned time met counts each course up to its own target" do
+  test "the share of the plan kept counts each course up to its own target" do
     plan(@today - 1, 60, econ: 60)
     session(@math, at(@today - 1), 120)
     session(@econ, at(@today - 1, 4), 15)
 
     overview = overview()
-    assert_not overview.days.find { |day| day.date == @today - 1 }.met?, "extra math doesn't cover the economics gap"
+    assert_not overview.days.find { |day| day.date == @today - 1 }.kept?, "extra math doesn't cover the economics gap"
     assert_equal 62, overview.this_week.share # (60 + 15) / 120
   end
 
@@ -93,7 +107,7 @@ class ReviewOverviewTest < ActiveSupport::TestCase
     end
 
     math, econ = overview.balance.sort_by { |row| row.course.name == "Math" ? 0 : 1 }
-    assert_equal [ 100, 33 ], [ math.met_percent, econ.met_percent ]
+    assert_equal [ 100, 33 ], [ math.kept_percent, econ.kept_percent ]
     assert_in_delta 75.0, math.seconds_share
     assert_in_delta 50.0, econ.planned_share
     assert econ.behind?

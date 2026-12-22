@@ -9,12 +9,13 @@ class TodayDashboard
   Evaluation = Data.define(:date, :rating, :state) # state: :rated, :rest, :open (today), :missing
   WEEK = 7
 
-  attr_reader :date, :activity, :allocations, :palette
+  attr_reader :date, :activity, :allocations, :palette, :result
 
   def initialize(study_day:, date:, now:, activity:, allocations:, plan:, running:, check_in_state:, evening:, has_courses: Course.active.exists?)
     @study_day, @date, @now = study_day, date, now
     @activity, @allocations, @plan, @running = activity, allocations, plan, running
     @check_in_state, @evening, @has_courses = check_in_state, evening, has_courses
+    @result = PlanResult.for_date(study_day:, date:, activity:)
     @palette = CoursePalette.new
   end
 
@@ -22,7 +23,7 @@ class TodayDashboard
 
   # The ring (as in the v2 prototype): one arc per course with planned minutes today, its length the
   # course's share of the day's planned total. Each arc is a grey track filled in the course colour
-  # up to min(1, studied / planned); studied includes the running session. Lengths are in SVG units
+  # by its target's progress, full once kept; studied includes the running session. Lengths are in SVG units
   # on a circle of RING_RADIUS; consecutive arcs leave a gap that clears their round caps.
   Arc = Data.define(:course, :planned, :studied, :offset, :length, :filled)
   RING_RADIUS = 96
@@ -40,14 +41,19 @@ class TodayDashboard
       studied = activity.minutes_for(allocation.course)
       length = [ span - gap, 1 ].max
       arc = Arc.new(course: allocation.course, planned: allocation.minutes, studied:, offset: cursor + gap / 2.0,
-        length:, filled: length * [ studied.to_f / allocation.minutes, 1 ].min)
+        length:, filled: length * result.target(allocation.course_id).progress)
       cursor += span
       arc
     end
   end
 
-  def percent_done
-    planned_minutes.positive? ? (100 * activity.total_minutes / planned_minutes).clamp(0, 100) : nil
+  # The course the timer offers first: the one that matters most until it is kept, then the first
+  # course on the plan with something left.
+  def next_course
+    open = result.targets.reject(&:kept?)
+    ids = [ open.find(&:matters_most), *open ].compact.map(&:course_id).uniq
+    active = Course.active.where(id: ids).index_by(&:id)
+    ids.filter_map { |id| active[id] }.first
   end
 
   # The last seven study days, oldest first, ending today.
@@ -96,13 +102,17 @@ class TodayDashboard
     (ratings.sum.to_f / ratings.size).round(1) if ratings.any?
   end
 
-  # The nearest open commitment due within a few days whose course has had little time this week.
+  # The nearest open commitment due within a few days whose course has had little time this week and
+  # isn't already looked after: today's work on it is kept, or it is what matters most today.
   def due_soon
     Commitment.where(course: Course.active).upcoming.includes(:course).by_cutoff(@study_day).each do |commitment|
       next if commitment.overdue?(@study_day, now: @now)
 
       days = commitment.display_days_left(@study_day, now: @now)
       break if days > TodayStatusLine::DUE_SOON_DAYS
+
+      target = result.target(commitment.course_id)
+      next if target && (target.kept? || target.matters_most)
 
       logged = week_minutes_for(commitment.course)
       if logged < TodayStatusLine::LITTLE_LOGGED
@@ -116,8 +126,8 @@ class TodayDashboard
     TodayStatusLine.new(TodayStatusLine::Context.build(
       date:, running_course: @running&.course&.name,
       running_minutes: @running ? ((@now - @running.started_at) / 60).floor : 0,
-      planned_minutes:, studied_minutes: activity.total_minutes,
-      courses_planned: allocations.count { |allocation| allocation.minutes.positive? },
+      planned_minutes:, studied_minutes: activity.total_minutes, courses_planned: result.targets.size,
+      minutes_left: result.minutes_left, percent: result.percent, plan_complete: result.complete?, matters_most:,
       due_soon:, evening: @evening, check_in_open: @check_in_state.in?([ :open, :failed ]),
       rest_day: @plan.rest?, plan_exists: @plan.persisted?, sessions_today: activity.sessions.any?,
       has_courses: @has_courses
@@ -125,6 +135,14 @@ class TodayDashboard
   end
 
   private
+    def matters_most
+      target = result.matters_most or return
+      deadline = target.commitment if target.commitment&.outcome.nil?
+      { course: Course.find(target.course_id).name, kept: target.kept?, minutes_left: target.minutes_left,
+        items_left: target.items_left, deadline: deadline&.title,
+        days_left: deadline&.display_days_left(@study_day, now: @now) }
+    end
+
     def week_dates = ((date - (WEEK - 1))..date).to_a
     def week_seconds_by_course = @week_seconds_by_course ||= Hash.new(0)
 end

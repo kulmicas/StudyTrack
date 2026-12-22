@@ -63,6 +63,9 @@ class CheckIn < ApplicationRecord
     self.tomorrow_focus_commitment_id = (id if kind == "commitment")
   end
 
+  # The course "What matters most" points at, directly or through its deadline.
+  def focus_course_id = tomorrow_focus_course_id || tomorrow_focus_commitment&.course_id
+
   def tomorrow_focus_label
     if tomorrow_focus_commitment then tomorrow_focus_commitment.title
     elsif tomorrow_focus_course then tomorrow_focus_course.name

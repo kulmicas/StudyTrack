@@ -92,6 +92,10 @@ module AgentChatsHelper
       removed = result.fetch("items_removed", []).size
       changed << "#{pluralize(added, "item")} selected" if added.positive?
       changed << "#{pluralize(removed, "item")} removed" if removed.positive?
+      priority = event.after && event.after["priority_course_id"]
+      if priority && priority != event.before&.fetch("priority_course_id", nil)
+        changed << "#{Course.find_by(id: priority)&.name || "Course"} matters most"
+      end
       title = if state["rest"] then "Rest day recorded"
       elsif state["baseline"] then "Day plan updated"
       else "Provisional plan edited"

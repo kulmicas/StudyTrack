@@ -27,7 +27,9 @@ class SettingsController < ApplicationController
     attributes = params.expect(user: %i[timezone rollover_hour])
     Ops::UpdateStudyDay.call(actor: "owner", owner: Current.user,
       timezone: attributes[:timezone], rollover_hour: attributes[:rollover_hour])
-    redirect_to settings_path, notice: "Study day settings saved.", status: :see_other
+    later = StudyDay.new(Current.user.reload).hours_at(Time.current).ends_at
+    redirect_to settings_path, status: :see_other,
+      notice: later ? "Study day settings saved. They apply from your next study day." : "Study day settings saved."
   rescue ActiveRecord::RecordInvalid => error
     @owner = error.record.dup
     Current.user.reload

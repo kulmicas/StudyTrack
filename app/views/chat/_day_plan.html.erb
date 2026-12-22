@@ -3,8 +3,10 @@
     locals: event:, date:, owner:, today: false, onboarding: false, adjust_in_chat: false %>
 <% today = local_assigns[:today] %>
 <% onboarding = local_assigns[:onboarding] %>
-<% rows = Allocation.where(study_date: date).where("minutes > 0").includes(:course).order(:course_id).to_a %>
+<% rows = Allocation.where(study_date: date).where("minutes > 0").includes(:course, :commitment).order(:course_id).to_a %>
+<% plan = DayPlan.for_date(date) %>
 <% activity = DayActivity.new(study_day: StudyDay.new(owner), date:, now: Time.current) if today %>
+<% result = PlanResult.for_date(study_day: StudyDay.new(owner), date:, activity:) if today %>
 <% palette = CoursePalette.new %>
 <% total = rows.sum(&:minutes) %>
 <section class="rounded-xl border border-border bg-card px-4 py-3.5 shadow-card sm:px-5 sm:py-4" aria-labelledby="<%= dom_id(event, :tomorrow) %>">
@@ -12,9 +14,9 @@
     <div class="min-w-0">
       <p class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-emphasis"><%= if today then "Rest of today" elsif onboarding then "Today’s plan" else "#{date.strftime("%A")}’s plan" end %></p>
       <h3 id="<%= dom_id(event, :tomorrow) %>" class="mt-0.5 font-display text-xl font-semibold leading-tight text-foreground">
-        <% if rows.any? && today %><%= minutes_label(rows.sum { |row| [ row.minutes - activity.minutes_for(row.course), 0 ].max }) %> left across <%= pluralize(rows.size, "course") %>
+        <% if rows.any? && today %><%= minutes_label(result.minutes_left) %> left across <%= pluralize(rows.size, "course") %>
         <% elsif rows.any? %><%= minutes_label(total) %> across <%= pluralize(rows.size, "course") %>
-        <% elsif DayPlan.for_date(date).rest? %>A rest day
+        <% elsif plan.rest? %>A rest day
         <% else %>Nothing planned<% end %>
       </h3>
     </div>
@@ -25,10 +27,14 @@
       <% rows.each do |row| %>
         <li class="flex items-center gap-2.5 py-2 text-[13px]">
           <span class="size-2.5 shrink-0 rounded-full <%= palette.fill(row.course) %>" aria-hidden="true"></span>
-          <span class="min-w-0 flex-1 truncate font-semibold text-foreground"><%= row.course.name %></span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-semibold text-foreground"><%= row.course.name %></span>
+            <% if row.commitment %><span class="block truncate text-[11px] text-muted-foreground">For <%= row.commitment.title %></span><% end %>
+            <% if plan.priority_course_id == row.course_id %><span class="mt-0.5 inline-block rounded-full bg-highlight px-2 py-0.5 text-[11px] font-bold leading-4 text-highlight-foreground">Matters most</span><% end %>
+          </span>
           <% if today %>
             <% recorded = activity.minutes_for(row.course) %>
-            <span class="shrink-0 tabular-nums text-muted-foreground"><span class="font-semibold text-foreground"><%= [ row.minutes - recorded, 0 ].max %> min left</span> · <%= recorded %> done</span>
+            <span class="shrink-0 tabular-nums text-muted-foreground"><span class="font-semibold text-foreground"><%= result.target(row.course_id).minutes_left %> min left</span> · <%= recorded %> done</span>
           <% else %>
             <span class="shrink-0 tabular-nums text-muted-foreground"><%= row.minutes %> min</span>
           <% end %>

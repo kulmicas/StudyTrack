@@ -32,7 +32,15 @@ These are the current product decisions, one place per topic. When Mico decides 
 
 ## Planning
 
-- **Goals plus per-course time budgets. No schedule.** A plan is minutes per course plus selected coursework items for one study day. It has no times of day, time blocks, calendar or order through the day, and nothing in the UI may suggest scheduling. An optional schedule mode, ideally fed by calendar APIs, is a later idea. Don't build hooks for it in advance.
+- **A plan says what a day is for.** For one study day it names the courses that get time, the work chosen for each, the deadline that time serves when there is one, and at most one course that **matters most**. Time is a course's budget, not its goal.
+- **One verdict everywhere.** `PlanResult` decides how a day went, and Today, the check-in, Review, the assistant and the API all read it. Nothing else decides whether a plan was kept.
+  - A course is **kept** when all of its chosen work is done or its time is spent (give or take a few minutes, never five or more: 59 of 60 is not a miss, but 5 minutes a re-plan added still have to be studied). Finishing early is success, and extra time on one course never covers another.
+  - The day is **kept** when the course that matters most was kept. With none marked, every course has to be. Streaks count kept days and skip rest days and unplanned study.
+  - A day is judged by the plan **as it stands**, so an honest re-plan is not a failure. The first agreed plan is shown as a fact, never as the measure. Time a re-plan gives after the chosen work is done is judged by time.
+  - Work stays with the day that chose it (`DayPlan#item_ids`). Moving unfinished work on never makes the earlier day look finished.
+- **What matters most is one course, not a ranking or an order.** The evening answer reaches tomorrow's plan by itself, with its deadline, unless the owner changed the plan since. Today shows it first, the timer offers it first, and What now? and Re-plan protect it.
+- **Plans start from what is ahead.** The assistant sees each deadline's days left and how much linked work a day it still needs. That pace comes from the work and the calendar, never from past performance.
+- **No schedule.** A plan has no times of day, time blocks, calendar or order through the day, and nothing in the UI may suggest scheduling. An optional schedule mode, ideally fed by calendar APIs, is a later idea. Don't build hooks for it in advance.
 - **Sizing is fuzzy and the agent interprets it.** The check-in asks for tomorrow's load, **Light, Medium or Hard**, as a rough intent, not a formula and not a code-enforced ceiling. Re-plan asks roughly how much time is left (about an hour, a couple of hours, most of the day, or not sure). **Anything precise is said in the chat** ("only 90 minutes", "no Chemistry tomorrow"), and a stated amount wins over the rough choice.
 - **No planning from past performance.** The agent never sizes or allocates a day from completion rates, grades, recorded minutes or plan reviews. It makes a best-effort plan for that day, and the owner corrects it in chat. Past performance belongs in the retrospective only.
 - **The manual plan editor stays** for corrections and for when the assistant is off.
@@ -41,7 +49,7 @@ These are the current product decisions, one place per topic. When Mico decides 
 
 - **Today** is the home dashboard. It shows the timer, today's focus (course budgets with their selected items), the week's study rhythm, What now?, self-evaluations and upcoming commitments. Items keep their own completion. Today may group related items for readability without creating a second completion state.
 - **Timer:** one Start/Stop control with a course dropdown. There are no per-row play buttons, and server time is authoritative. Sessions record elapsed time per course, and session notes are optional and kept out of the timer flow.
-- **Check-in:** any time in the evening before the rollover hour, the only related setting. It collects context for planning, not scores:
+- **Check-in:** any time in the evening before the rollover hour, the only related setting. A changed timezone or rollover applies from the next study day, and past days keep the hours they were recorded with. It collects context for planning, not scores:
   - a 1–5 self-grade, kept as the owner's own motivating record and never used as planner input;
   - an optional "how did today go?";
   - what got in the way;
@@ -56,10 +64,11 @@ These are the current product decisions, one place per topic. When Mico decides 
 
 ## Coursework model
 
-- Course (name, colour, brief) → Lists → Items. An item's `done_on` is its only completion fact, and `planned_on` is a soft date.
+- Course (name, colour, brief) → Lists → Items. An item's `done_on` is its only completion fact, and `planned_on` is a soft date: when unfinished work will be done next.
 - Commitments are dated obligations (hand-ins, exams, eligibility) with an outcome: met, missed or dropped. An overdue commitment without an outcome has an unknown outcome, and the owner records it. Dropping keeps the history of real work the owner stopped pursuing; deleting (owner-confirmed, refused while coursework is linked) is only for duplicates and mistakes.
+- Past deadlines without an outcome never hide upcoming ones, on Today or in the assistant's context. When a limit leaves records out, the assistant is told how many.
 - Today's Coming up shows commitments resolved today as an acknowledgment, except past deadlines entered today with their outcome (an import or migration), which are history.
-- Allocations are the plan, and Sessions come from the timer. There is no goals table, no picks table, no track kinds and no automatic carry-over.
+- Allocations and the day's `DayPlan` are the plan, and Sessions come from the timer. There is no goals table, no picks table, no track kinds and no automatic carry-over.
 - Lists render as plain rows (label, what counts as done, source, date). Grids, stages or counters come back only if real use shows they help.
 
 ## Visual design

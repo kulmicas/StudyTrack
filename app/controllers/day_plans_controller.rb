@@ -10,6 +10,8 @@ class DayPlansController < ApplicationController
 
   def update
     entries = submitted_allocations
+    # The form always sends this field; without it the current choice stays.
+    @matters_most = params.key?(:matters_most) ? Integer(params[:matters_most].to_s, exception: false) : :keep
     item_ids = params[:item_ids]
     raise Ops::Command::Rejected, MESSAGE unless item_ids.nil? || item_ids.is_a?(Array)
 
@@ -22,7 +24,7 @@ class DayPlansController < ApplicationController
 
     result = Ops::ReplanDay.call(actor: "owner", study_date: @date, entries:,
       operation_id: params[:operation_id], expected_revision: Integer(params[:expected_revision].to_s, exception: false),
-      item_ids:, decision:)
+      item_ids:, decision:, matters_most: @matters_most)
     remaining = result.fetch("remaining").select { |row| row["target_changed"] }.map do |row|
       "#{row['course']} · #{row['recorded']} min recorded · #{row['before']} → #{row['after']} min remaining"
     end
@@ -48,6 +50,7 @@ class DayPlansController < ApplicationController
 
       @plan = DayPlan.for_date(@date)
       @activity = DayActivity.new(study_day:, date: @date)
+      @result = PlanResult.for_date(study_day:, date: @date, activity: @activity)
       @operation_id = SecureRandom.uuid
       @selected_ids = @plan.items.ids
       selected = @plan.items
@@ -57,8 +60,13 @@ class DayPlansController < ApplicationController
       # Retain selected items from archived courses even though they are not new options.
       @hidden_selection = @selected_ids - @plan_items.map(&:id)
       allocations = @plan.allocations.index_by(&:course_id)
-      @entries = allocations.transform_values { |allocation| allocation.slice(:minutes, :nudge) }
+      @entries = allocations.transform_values { |allocation| allocation.slice(:minutes, :nudge, :commitment_id) }
       @courses = Course.active.or(Course.where(id: allocations.keys)).order(:name)
+      focus = @plan.check_in_focus
+      @matters_most = focus&.focus_course_id || @plan.priority_course_id
+      @deadlines = Commitment.where(course: @courses).upcoming.by_cutoff(study_day)
+        .reject { |deadline| deadline.overdue?(study_day) && allocations[deadline.course_id]&.commitment_id != deadline.id }
+        .group_by(&:course_id)
     end
 
     # Browsers submit repeated fields as an array, but a hash keyed by the
@@ -70,17 +78,19 @@ class DayPlansController < ApplicationController
         course_id = Integer(attributes[:course_id], exception: false)
         raise Ops::Command::Rejected, MESSAGE unless course_id
 
-        attributes.slice(:nudge).transform_values(&:presence).merge(course_id:, minutes: attributes[:minutes].presence)
+        entry = attributes.slice(:nudge).transform_values(&:presence).merge(course_id:, minutes: attributes[:minutes].presence)
+        entry[:commitment_id] = Integer(attributes[:commitment_id].to_s, exception: false) if attributes.key?(:commitment_id)
+        entry
       end
     end
 
     def permitted_entry(entry)
       raise Ops::Command::Rejected, MESSAGE unless entry.respond_to?(:permit)
 
-      submitted = %i[ course_id minutes nudge ].to_h { |key| [ key, entry[key] ] }
+      submitted = %i[ course_id minutes nudge commitment_id ].to_h { |key| [ key, entry[key] ] }
       raise Ops::Command::Rejected, MESSAGE unless submitted.values.all? { |value| scalar?(value) }
 
-      entry.permit(:course_id, :minutes, :nudge).to_h.symbolize_keys
+      entry.permit(:course_id, :minutes, :nudge, :commitment_id).to_h.symbolize_keys
     end
 
     def allocation_entries

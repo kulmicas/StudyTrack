@@ -1,6 +1,6 @@
-<%# Coming up: past-due commitments ask for an outcome first, then the next deadlines by cutoff,
-    and anything resolved today. Outcomes go to commitment_outcome. locals: commitments:, palette: %>
-<% overdue, rest = commitments.partition { |commitment| commitment.overdue?(@study_day) } %>
+<%# Coming up: past-due commitments ask for an outcome first, then anything resolved today and the next
+    deadlines by cutoff. Outcomes go to commitment_outcome. locals: palette: %>
+<% rest = @resolved + @upcoming %>
 <section aria-labelledby="coming-up" class="commitments">
   <div class="flex items-end justify-between gap-4 px-0.5">
     <div>
@@ -12,7 +12,7 @@
     <% end %>
   </div>
 
-  <% if commitments.empty? %>
+  <% if @overdue.empty? && rest.empty? %>
     <div class="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-input bg-card/60 px-5 py-6">
       <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><%= icon "flag", class: "size-4" %></span>
       <div>
@@ -22,7 +22,7 @@
     </div>
   <% else %>
     <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" role="list">
-      <% overdue.each do |commitment| %>
+      <% @overdue.each do |commitment| %>
         <li class="flex min-h-[148px] gap-3 rounded-xl border border-emphasis-border bg-emphasis-soft p-4">
           <%= render "today/date_badge", date: commitment.due_on, overdue: true %>
           <div class="min-w-0">
@@ -52,6 +52,9 @@
               <p class="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span class="size-1.5 shrink-0 rounded-full <%= palette.fill(commitment.course) %>" aria-hidden="true"></span><span class="truncate"><%= commitment.course.name %></span>
               </p>
+              <% if (runway = Runway.for(commitment, items: @commitment_work.fetch(commitment.id, []), days_left: days)) %>
+                <p class="mt-1 text-[11px] tabular-nums text-muted-foreground"><%= runway.done %> of <%= runway.total %> done<%= " · #{runway.per_day} a day to be ready" if runway.open.positive? && days.positive? %></p>
+              <% end %>
               <% if commitment.kind == "gate" && commitment.evidence_links.any? %>
                 <p class="mt-1 text-[11px] text-muted-foreground"><%= commitment.completed_evidence_count %> of <%= commitment.evidence_links.size %> linked evidence recorded</p>
               <% end %>
@@ -69,5 +72,11 @@
         </li>
       <% end %>
     </ul>
+    <% if @overdue_hidden.positive? %>
+      <p class="mt-3 px-0.5 text-xs text-muted-foreground">
+        <%= link_to "#{pluralize(@overdue_hidden, "older deadline")} still #{@overdue_hidden == 1 ? "needs" : "need"} an answer", courses_path,
+              class: "inline-flex min-h-11 items-center font-semibold text-destructive-ink hover:underline sm:min-h-8" %>
+      </p>
+    <% end %>
   <% end %>
 </section>

@@ -26,7 +26,10 @@ module Ops
         Event.where(operation_id: event.operation_id).where.not(id: event.id).order(id: :desc).each do |change|
           reverse_record(change)
         end
-        plan.rest = event.before&.fetch("rest") || false
+        before = event.before || {}
+        plan.rest = before.fetch("rest", false)
+        plan.priority_course_id = before["priority_course_id"]
+        plan.item_ids = before.fetch("item_ids") { plan.items.ids }
         plan.revision += 1
         @operation_data = { result: plan.selection }
         save(plan, reverts_event: event)

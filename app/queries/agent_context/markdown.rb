@@ -29,6 +29,8 @@ class AgentContext
         end
         day["courses"].each do |row|
           lines << "- #{row["course"]} [course #{row["course_id"]}]: #{hm(row["recorded_minutes"])} of #{hm(row["planned_minutes"])}" \
+            "#{" · matters most" if row["matters_most"]}#{" · kept" if row["kept"]}" \
+            "#{" · for #{row.dig("deadline", "title")} #{row.dig("deadline", "due_on")}" if row["deadline"]}" \
             "#{" · start: #{row["starting_point"]}" if row["starting_point"]}"
         end
         if day["focus_items"].any?

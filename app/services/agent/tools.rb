@@ -7,7 +7,8 @@ module Agent
     LABELS = { type: "array", items: STRING, minItems: 1, maxItems: 50 }.freeze
     ALLOCATION_ENTRIES = {
       type: "array", items: {
-        type: "object", properties: { course_id: INTEGER, minutes: { type: %w[integer null] }, nudge: STRING },
+        type: "object", properties: { course_id: INTEGER, minutes: { type: %w[integer null] }, nudge: STRING,
+          commitment_id: { type: %w[integer null], description: "The open deadline of this course the time is for, or null." } },
         required: %w[course_id minutes], additionalProperties: false
       }
     }.freeze
@@ -24,9 +25,9 @@ module Agent
     DEFINITIONS = {
       get_planning_context: [ "Read study dates, active courses, allocations, coursework, and today's sessions.",
         { course_id: INTEGER }, [] ],
-      replan_day: [ "Adjust one study day atomically in a single call. entries patch course targets: a course you leave out keeps its current minutes, and minutes null removes a course's time. To make the day only certain courses, list every currently planned course and give the others null. item_ids, when given, replaces the complete item selection. Use the current revision from context and a unique operation ID, reusing it on retry. Use agree or rest only with owner agreement. To mark rest, pass an empty entries array and omit item_ids. Returns recorded and remaining minutes.",
+      replan_day: [ "Adjust one study day atomically in a single call. entries patch course targets: a course you leave out keeps its current minutes, and minutes null removes a course's time. To make the day only certain courses, list every currently planned course and give the others null. item_ids, when given, replaces the complete item selection. matters_most_course_id marks the one planned course the day is judged by (null for none; leave it out to keep the current choice). Use the current revision from context and a unique operation ID, reusing it on retry. Use agree or rest only with owner agreement. To mark rest, pass an empty entries array and omit item_ids. Returns recorded and remaining minutes.",
         { study_date: STRING, operation_id: STRING, expected_revision: INTEGER, entries: ALLOCATION_ENTRIES,
-          item_ids: { type: "array", items: INTEGER }, decision: { type: "string", enum: %w[agree rest provisional] } },
+          item_ids: { type: "array", items: INTEGER }, matters_most_course_id: { type: %w[integer null] }, decision: { type: "string", enum: %w[agree rest provisional] } },
         %w[study_date operation_id expected_revision entries] ],
       upsert_course: [ "Create a new course (omit course_id; omit color to assign an unused palette color) or update an existing course from context by passing its course_id. Create new courses first and use the returned id for upsert_commitment and upsert_list.",
         { course_id: INTEGER, name: STRING, color: STRING, brief_md: STRING }, [] ],
@@ -112,7 +113,7 @@ module Agent
       context.course_context(Course.find(record_id(course_id)))
     end
 
-    def replan_day(study_date:, entries:, operation_id:, expected_revision:, item_ids: nil, decision: nil)
+    def replan_day(study_date:, entries:, operation_id:, expected_revision:, item_ids: nil, decision: nil, matters_most_course_id: :keep)
       date = study_date!(study_date)
       today = StudyDay.new(@turn.user).date_at
       raise Ops::Command::Rejected, "Choose today or tomorrow using planning context." unless date.in?([ today, today + 1 ])
@@ -128,10 +129,11 @@ module Agent
         decision = "agree" unless decision == "rest"
       end
       raise ArgumentError unless valid_plan_entries?(entries) && (item_ids.nil? || item_ids.is_a?(Array) && item_ids.size <= 200)
+      raise ArgumentError unless matters_most_course_id.in?([ :keep, nil ]) || record_id(matters_most_course_id)
       keep_finished_work!(date, entries, item_ids) if replan?
 
       Ops::ReplanDay.call(actor: @turn.actor, study_date: date, entries: entries.map(&:symbolize_keys),
-        operation_id:, expected_revision:, item_ids:, decision:)
+        operation_id:, expected_revision:, item_ids:, decision:, matters_most: matters_most_course_id)
     end
 
     def upsert_course(course_id: nil, name: nil, color: nil, brief_md: nil)
@@ -258,9 +260,10 @@ module Agent
       def valid_plan_entries?(entries)
         entries.is_a?(Array) && entries.size <= 50 && entries.all? do |entry|
           entry.is_a?(Hash) && entry.deep_symbolize_keys.then do |row|
-            row.keys.difference(%i[course_id minutes nudge]).empty? &&
+            row.keys.difference(%i[course_id minutes nudge commitment_id]).empty? &&
               row[:course_id].is_a?(Integer) && row.key?(:minutes) &&
               (row[:minutes].nil? || row[:minutes].is_a?(Integer)) &&
+              (row[:commitment_id].nil? || row[:commitment_id].is_a?(Integer)) &&
               (row[:nudge].nil? || row[:nudge].is_a?(String) && row[:nudge].length <= 240)
           end
         end

@@ -37,7 +37,7 @@ class ProgressTest < ActionDispatch::IntegrationTest
     end
 
     assert_select "h1#review-headline[data-review-rule=streak]", /3 days/
-    assert_select "[data-review-detail-rule=behind_course]", /Chemistry got \d+% of its planned time/
+    assert_select "[data-review-detail-rule=behind_course]", /Chemistry kept \d+% of its plan/
     assert_select "[data-review-stat]", 3
     assert_select "[data-review-trend][data-controller=chart][role=img][aria-label*='7-day average']"
     assert_select "table[data-review-weeks] tbody tr", 2

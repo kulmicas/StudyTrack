@@ -25,7 +25,14 @@ class TodayController < ApplicationController
     # their outcome (an import or migration) are history, not news, so they stay off the card.
     resolved = commitments.where(resolved_at: today).order(resolved_at: :desc).to_a
       .reject { |commitment| today.cover?(commitment.created_at) && commitment.cutoff(@study_day) <= commitment.created_at }
-    @commitments = resolved.first(5) + commitments.upcoming.by_cutoff(@study_day).first(5)
+    @resolved = resolved.first(5)
+    overdue, upcoming = commitments.upcoming.by_cutoff(@study_day).partition { |commitment| commitment.overdue?(@study_day, now: @now) }
+    # One row, where unanswered past deadlines never crowd out what is still ahead.
+    @overdue = overdue.last([ 2, 5 - upcoming.size ].max)
+    @overdue_hidden = overdue.size - @overdue.size
+    @upcoming = upcoming.first(5 - @overdue.size)
+    @commitment_work = Item.where(commitment_id: @upcoming.map(&:id), archived_at: nil).includes(:commitment)
+      .joins(:list).merge(List.active).group_by(&:commitment_id)
     load_check_in
     @courses = Course.active.order(:name)
     course_ids = @courses.map(&:id)
