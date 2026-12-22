@@ -38,6 +38,8 @@ To use StudyTrack only on the machine itself, run `script/install` without `--ta
 
 StudyTrack is private-only (Tailscale or localhost) and has no password or public-internet mode. Don't expose port 3000 directly to the open internet.
 
+It answers only to `localhost`, IP addresses and `*.ts.net` names, so a website open in your browser can't reach it through its own domain. If you use another private hostname, set `STUDYTRACK_HOSTS=that.hostname` in `.env` (separate several with commas) and run `script/install` again. If you put another proxy in front, it must send `X-Forwarded-Proto: https` for HTTPS requests, as `tailscale serve` does.
+
 ## Update
 
 ```sh
@@ -71,6 +73,7 @@ docker compose down                # stop it; the volume and your data stay
 - **"StudyTrack needs a volume mounted at /rails/storage".** You started the image without the compose file. Use `script/install`, or add `-v studytrack-data:/rails/storage` to `docker run`.
 - **"cannot write to /rails/storage".** You replaced the named volume with a folder that belongs to root. Run `sudo chown -R 1000:1000 <that folder>`, or go back to the named volume.
 - **The phone cannot reach StudyTrack.** Connect the phone to the same tailnet and open the HTTPS address printed by `tailscale serve status` on the server.
+- **"StudyTrack doesn't answer to this address".** You opened it by a hostname it doesn't know. Use the `https://…ts.net` address or `http://localhost:3000`, or add the name to `STUDYTRACK_HOSTS`.
 - **Port 3000 is taken.** Set `STUDYTRACK_PORT=3010` in `.env` and run `script/install` again (with `--tailscale`, it serves that port).
 
 ## Let a coding agent do it

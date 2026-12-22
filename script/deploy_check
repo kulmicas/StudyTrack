@@ -16,7 +16,7 @@ trap cleanup EXIT
 
 start() {
   container=$(docker run -d --network none --restart unless-stopped --memory 480m \
-    -e SECRET_KEY_BASE -e STUDYTRACK_SSL=false -v "$volume:/rails/storage" "$image")
+    -e SECRET_KEY_BASE -v "$volume:/rails/storage" "$image")
 }
 
 ready() {

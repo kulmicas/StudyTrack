@@ -37,5 +37,17 @@ module StudyTrack
 
     # Don't generate system test files.
     config.generators.system_tests = nil
+
+    # StudyTrack is reached over HTTPS through `tailscale serve`, or over plain HTTP on localhost.
+    # Follow the protocol the proxy reports: HTTPS responses get secure cookies and HSTS, and
+    # localhost keeps working. A session cookie that is always secure would be dropped on localhost.
+    config.force_ssl = true
+    config.ssl_options = { redirect: { exclude: ->(request) { !request.ssl? } } }
+    config.session_store :cookie_store, key: "_study_track_session", secure: nil
+
+    # There is no login, so a website open in the owner's browser must not reach StudyTrack by
+    # pointing its own domain at this machine (DNS rebinding). Answer only to private addresses.
+    config.hosts += [ "localhost", /[a-z0-9.-]+\.ts\.net/i, IPAddr.new("0.0.0.0/0"), IPAddr.new("::/0") ]
+    config.hosts += ENV.fetch("STUDYTRACK_HOSTS", "").split(",").map(&:strip).compact_blank
   end
 end

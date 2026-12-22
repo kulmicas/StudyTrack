@@ -49,7 +49,7 @@ The first live run found and fixed four problems:
 
 Tool descriptions now explain `replan_day`'s patch semantics and the commitment kinds.
 
-**Deployment** uses Docker Compose and `script/install` for private access over Tailscale or localhost. Verification covered the build, container health, HTTPS, secure cookies and the Action Cable WebSocket through `tailscale serve`. See [self-hosting](self-hosting.md).
+**Deployment** uses Docker Compose and `script/install` for private access over Tailscale or localhost. Verification covered the build, container health, HTTPS, secure cookies and the Action Cable WebSocket through `tailscale serve`. Plain-HTTP localhost installs now save forms (they used to fail with 422), and unknown hostnames are refused; both were checked through Thruster on default settings, not in a rebuilt Docker image. See [self-hosting](self-hosting.md).
 
 ## Next, in order
 
