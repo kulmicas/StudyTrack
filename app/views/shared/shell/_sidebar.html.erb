@@ -17,7 +17,7 @@
             aria: { current: ("page" if current) } do %>
         <span class="flex items-center gap-3 whitespace-nowrap"><%= button_label label, icon: icon_name %></span>
         <% if controller == "check_ins" && shell_check_in_due? %>
-          <span class="ml-auto rounded-full px-1.5 text-[11px] font-bold leading-[18px] <%= current ? "bg-sidebar text-sidebar-foreground" : "bg-highlight text-highlight-foreground" %>">Due</span>
+          <span class="-mr-1.5 ml-auto rounded-full px-1.5 text-[11px] font-bold leading-[18px] <%= current ? "bg-sidebar text-sidebar-foreground" : "bg-highlight text-highlight-foreground" %>">Due</span>
         <% end %>
       <% end %>
     <% end %>
