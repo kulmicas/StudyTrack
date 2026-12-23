@@ -7,11 +7,11 @@ class TodayStatusLineTest < ActiveSupport::TestCase
   def line(**facts) = TodayStatusLine.new(TodayStatusLine::Context.build(date: DATE, **facts))
 
   test "rules fire in priority order" do
-    everything = { running_course: "Organic Chemistry", running_minutes: 42, evening: true, check_in_open: true,
+    everything = { running_course: "Organic Chemistry", running_minutes: 42,
       rest_day: true, due_soon: DUE, planned_minutes: 60, studied_minutes: 90, courses_planned: 2, percent: 100, plan_complete: true,
       plan_exists: true, sessions_today: true }
-    expected = %i[timer_running check_in_due rest_day due_soon plan_done]
-    removals = [ { running_course: nil }, { check_in_open: false }, { rest_day: false }, { due_soon: nil } ]
+    expected = %i[timer_running rest_day due_soon plan_done]
+    removals = [ { running_course: nil }, { rest_day: false }, { due_soon: nil } ]
 
     facts = everything.dup
     expected.each_with_index do |rule, index|
@@ -44,13 +44,8 @@ class TodayStatusLineTest < ActiveSupport::TestCase
     assert_equal :plan_done, line(**plan, matters_most: focus.merge(kept: true), plan_complete: true).rule
   end
 
-  test "check-in only outranks the plan in the evening" do
-    assert_equal :plan_progress, line(check_in_open: true, planned_minutes: 60, studied_minutes: 30, percent: 50).rule
-    assert_equal :check_in_due, line(check_in_open: true, evening: true, planned_minutes: 60, studied_minutes: 30).rule
-  end
-
-  test "no_courses outranks evening check-in and no_plan" do
-    assert_equal :no_courses, line(has_courses: false, evening: true, check_in_open: true).rule
+  test "no_courses outranks no_plan" do
+    assert_equal :no_courses, line(has_courses: false).rule
     assert_match(/course/i, line(has_courses: false).text)
   end
 

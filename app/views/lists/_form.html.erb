@@ -1,0 +1,35 @@
+<%# locals: submit: %>
+<%= render RubyUI::Card.new(class: "bg-card p-4 shadow-card sm:p-6") do %>
+  <%= form_with model: @list, url: (@list.persisted? ? list_path(@list) : course_lists_path(@course)), scope: :list, class: "space-y-5 text-sm" do |form| %>
+    <div class="grid gap-1.5">
+      <%= form.label :name, class: "font-semibold" %>
+      <%= form.text_field :name, required: true, maxlength: 120, placeholder: "Textbook, Problem sets, Past exams…", class: field_class %>
+    </div>
+    <div class="grid gap-1.5">
+      <%= form.label :new_items, class: "font-semibold" do %><%= @list.persisted? ? "Add work" : "Work" %> <span class="font-normal text-muted-foreground">One per line</span><% end %>
+      <%= form.text_area :new_items, value: @new_items, rows: 6, placeholder: "Chapter 1\nChapter 2\nChapter 3", class: "#{field_class} py-2 leading-relaxed" %>
+    </div>
+    <% if @deadlines.any? %>
+      <div class="grid gap-1.5">
+        <%= form.label :commitment_id, class: "font-semibold" do %>This work is for <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.select :commitment_id, options_for_select(@deadlines.map { |deadline| [ "#{deadline.title} · #{deadline.due_on.strftime("%-d %b")}", deadline.id ] }, @new_items_for&.to_i),
+              { include_blank: "The course in general" }, class: field_class, aria: { describedby: "work-for-hint" } %>
+        <p id="work-for-hint" class="text-xs text-muted-foreground">StudyTrack then shows how much a day it takes to be ready.</p>
+      </div>
+    <% end %>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid min-w-0 content-start gap-1.5">
+        <%= form.label :done_means, class: "font-semibold" do %>What counts as done <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.text_field :done_means, maxlength: 240, placeholder: "Read and answered", class: field_class %>
+      </div>
+      <div class="grid min-w-0 content-start gap-1.5">
+        <%= form.label :target_on, class: "font-semibold" do %>Finish by <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.date_field :target_on, class: "#{field_class} tabular-nums" %>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <%= link_to "Cancel", course_path(@course), class: "inline-flex min-h-9 items-center rounded-md px-4 font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { submit } %>
+    </div>
+  <% end %>
+<% end %>

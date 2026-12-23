@@ -1,0 +1,9 @@
+<%= render layout: "shared/form_page", locals: { heading: "Edit course", back: course_path(@course), back_label: @course.name_was } do %>
+  <%= render "form", submit: "Save changes" %>
+  <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+    <% archived = @course.archived_at? %>
+    <p class="min-w-0 flex-1 basis-64 text-sm text-muted-foreground"><%= archived ? "This course is archived. Restore it to plan time for it again." : "Finished with this course? Archiving hides it and keeps its time and results." %></p>
+    <%= button_to archived ? "Restore course" : "Archive course", archive_course_path(@course), method: :patch, params: { archived: archived ? "0" : "1" }, class: secondary_action_class,
+          form: { data: { turbo_confirm: ("Archive #{@course.name_was}?" unless archived) }.compact } %>
+  </div>
+<% end %>

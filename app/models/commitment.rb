@@ -1,7 +1,7 @@
 class Commitment < ApplicationRecord
   OUTCOMES = %w[met missed dropped].freeze
 
-  KINDS = %w[task submission gate].freeze
+  KINDS = %w[task submission exam gate].freeze
 
   belongs_to :course
   has_many :items, dependent: :nullify
@@ -54,6 +54,7 @@ class Commitment < ApplicationRecord
     return "Overdue · outcome unknown" if overdue?(study_day)
     return "Submitted" if outcome == "met" && kind == "submission"
     return "Done" if outcome == "met" && kind == "task"
+    return "Taken" if outcome == "met" && kind == "exam"
     return "Eligible" if outcome == "met" && kind == "gate"
 
     outcome&.capitalize
@@ -65,7 +66,7 @@ class Commitment < ApplicationRecord
   end
 
   def completion_action
-    { "submission" => "Submitted", "gate" => "Confirm eligibility", "task" => "Done" }.fetch(kind)
+    { "submission" => "Submitted", "exam" => "Taken", "gate" => "Confirm eligibility", "task" => "Done" }.fetch(kind)
   end
 
   def completed_evidence_count

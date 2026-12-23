@@ -222,7 +222,18 @@ module Agent
       end
 
       def course_details(course)
-        { id: course.id, name: course.name.truncate(120), color: course.color, archived: course.archived_at.present? }
+        { id: course.id, name: course.name.truncate(120), color: course.color, archived: course.archived_at.present?,
+          weekly_target: weekly_target(course) }.compact
+      end
+
+      # The owner's own weekly hours for a course and what is left of them: a budget, not a record of
+      # how well they did. Sunday's check-in plans Monday, so the next week's budget comes along then.
+      def weekly_target(course)
+        return unless course.weekly_minutes
+
+        @week ||= StudyWeek.new(study_day: @study_day, date: today, now: @now)
+        { minutes: course.weekly_minutes, left_minutes: @week.left_for(course), days_left_this_week: @week.days_left,
+          **(@week.days_left == 1 ? { new_week_starts_tomorrow: true } : {}) }
       end
 
       def coursework(course_ids, dates, item_samples: false)

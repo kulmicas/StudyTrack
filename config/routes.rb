@@ -30,12 +30,17 @@ Rails.application.routes.draw do
   resources :timers, only: %i[ create destroy ]
   resources :day_plans, param: :study_date, only: %i[ edit update ]
   resources :study_sessions, only: %i[ new create edit update destroy ]
-  resources :courses, only: %i[ index show ] do
+  resources :courses, only: %i[ index show new create edit update ] do
+    resources :lists, only: %i[ new create ]
     member do
+      patch :archive
       get :intake, to: "course_intakes#show"
       post :intake, to: "course_intakes#create"
     end
   end
+  resources :commitments, only: %i[ new create edit update destroy ]
+  resources :lists, only: %i[ edit update destroy ]
+  resources :items, only: :destroy
   resource :progress, only: :show, controller: :progress
   resource :backup, only: :show
   resources :automatic_backups, only: :show

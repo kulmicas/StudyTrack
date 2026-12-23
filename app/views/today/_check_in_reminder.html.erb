@@ -1,0 +1,66 @@
+<%# Leads Today from the evening until the check-in is done. The banner is the check-in: picking a grade, or
+    Open check-in, unfolds the rest of the form here. The morning after a missed one it offers to close
+    that day. locals: reminder:, dashboard:, page: (CheckInPage while the form is open to answer) %>
+<% if reminder.due? %>
+  <% title = "font-display text-[30px] font-semibold leading-[1.05] tracking-[-0.02em] md:text-[36px]" %>
+  <% row = "flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8" %>
+  <section aria-labelledby="check-in-reminder" data-check-in-reminder
+           class="rounded-xl bg-sidebar px-5 py-5 text-sidebar-foreground shadow-raised md:px-8 md:py-6">
+    <% eyebrow = capture do %>
+      <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-highlight"><%= icon "moon", class: "size-3.5" %>Evening check-in</p>
+    <% end %>
+    <% if reminder.unfinished? %>
+      <div class="<%= row %>">
+        <div class="min-w-0">
+          <%= eyebrow %>
+          <h2 id="check-in-reminder" class="mt-1 <%= title %>">Tomorrow isn’t planned yet</h2>
+          <p class="mt-2 text-sm leading-[1.5] text-sidebar-muted">Your answers are saved, but StudyTrack couldn’t finish its reply.</p>
+        </div>
+        <%= link_to check_in_path, class: "inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-highlight px-5 text-sm font-semibold text-highlight-foreground hover:bg-highlight-key focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring" do %>
+          Finish check-in<%= icon "chevron-right", class: "size-4" %>
+        <% end %>
+      </div>
+    <% else %>
+      <%= form_with url: check_in_agent_chat_path, scope: :check_in, data: check_in_draft_data(page) do |form| %>
+        <%= form.hidden_field :study_date, value: page.date.iso8601 %>
+        <div class="<%= row %>">
+          <div class="min-w-0">
+            <%= eyebrow %>
+            <h2 id="check-in-reminder" class="mt-1 <%= title %>">How did today go?</h2>
+            <p class="mt-2 max-w-[520px] text-sm leading-[1.5] text-sidebar-muted">
+              <% if dashboard.planned_minutes.positive? %><%= minutes_label(dashboard.activity.total_minutes) %> studied, <%= minutes_label(dashboard.planned_minutes) %> planned.<% elsif dashboard.activity.total_minutes.positive? %><%= minutes_label(dashboard.activity.total_minutes) %> studied.<% end %>
+              Grade the day to close it and set up tomorrow.
+            </p>
+            <button type="button" data-check-in-target="opener" data-action="check-in#toggle" aria-expanded="false" aria-controls="check-in-questions"
+                    class="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-raised px-3.5 text-xs font-semibold text-sidebar-foreground hover:border-sidebar-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring aria-expanded:hidden max-sm:min-h-11">
+              Open check-in<%= icon "chevron-down", class: "size-4" %>
+            </button>
+          </div>
+          <fieldset class="group/grades min-w-0 shrink-0">
+            <legend class="sr-only">Grade the day, 1 to 5</legend>
+            <div class="grid grid-cols-5 gap-2 md:gap-2.5">
+              <% (1..5).each do |grade| %>
+                <% word = CheckIn.rating_word(grade) %>
+                <label class="flex" title="<%= word %>">
+                  <%= form.radio_button :my_rating, grade, required: true, class: "peer sr-only", aria: { label: "#{grade}, #{word}" } %>
+                  <span class="flex h-[60px] w-full cursor-pointer items-center justify-center rounded-md bg-highlight font-display text-[28px] font-semibold leading-none text-highlight-foreground transition-colors duration-fast hover:bg-highlight-key group-has-[:checked]/grades:bg-sidebar-raised group-has-[:checked]/grades:text-sidebar-foreground peer-checked:!bg-highlight peer-checked:!text-highlight-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sidebar-ring lg:h-[68px] lg:w-[60px]"><%= grade %></span>
+                </label>
+              <% end %>
+            </div>
+          </fieldset>
+        </div>
+        <div id="check-in-questions" data-check-in-target="questions" class="mt-6 grid gap-4 text-foreground lg:grid-cols-2" hidden>
+          <%= render "check_ins/questions", form:, page:, panel: true %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+<% elsif (missed = reminder.missed_date) %>
+  <section aria-label="Missed check-in" data-missed-check-in
+           class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-5 py-3 shadow-card">
+    <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-highlight text-highlight-foreground"><%= icon "moon", class: "size-4" %></span>
+    <p class="min-w-0 flex-1 basis-56 text-[13px] leading-5 text-muted-foreground"><strong class="font-semibold text-foreground"><%= missed.strftime("%A") %> has no check-in.</strong> Close it while you still remember how it went.</p>
+    <%= link_to "Close #{missed.strftime("%A")}", check_in_path(study_date: missed.iso8601),
+          class: "inline-flex h-9 items-center rounded-md border border-input bg-card px-3.5 text-xs font-semibold text-foreground hover:bg-muted max-sm:h-11" %>
+  </section>
+<% end %>

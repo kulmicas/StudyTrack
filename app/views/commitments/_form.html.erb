@@ -1,0 +1,40 @@
+<%# locals: submit: %>
+<%= render RubyUI::Card.new(class: "bg-card p-4 shadow-card sm:p-6") do %>
+  <%= form_with model: @commitment, class: "space-y-5 text-sm" do |form| %>
+    <% if @commitment.new_record? %>
+      <div class="grid gap-1.5">
+        <%= form.label :course_id, "Course", class: "font-semibold" %>
+        <%= form.collection_select :course_id, @courses, :id, :name, { selected: @commitment.course_id, include_blank: ("Choose a course" if @commitment.course_id.nil?) }, required: true, class: field_class %>
+      </div>
+    <% end %>
+    <div class="grid gap-1.5">
+      <%= form.label :title, "What’s due?", class: "font-semibold" %>
+      <%= form.text_field :title, required: true, maxlength: 160, placeholder: "Problem set 4", class: field_class %>
+    </div>
+    <div class="grid gap-1.5">
+      <%= form.label :kind, "Type", class: "font-semibold" %>
+      <%= form.select :kind, CourseworkHelper::COMMITMENT_KIND_OPTIONS, {}, class: field_class %>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="grid min-w-0 gap-1.5">
+        <%= form.label :due_on, "Date", class: "font-semibold" %>
+        <%= form.date_field :due_on, required: true, class: "#{field_class} tabular-nums" %>
+      </div>
+      <div class="grid min-w-0 content-start gap-1.5">
+        <%= form.label :due_time, class: "font-semibold" do %>Time <span class="font-normal text-muted-foreground">Optional</span><% end %>
+        <%= form.time_field :due_time, value: @commitment.due_time, include_seconds: false, class: "#{field_class} tabular-nums" %>
+        <% if @commitment.due_timezone.present? %>
+          <p class="text-xs text-muted-foreground">In <%= @commitment.due_timezone.tr("_", " ") %>.</p>
+        <% end %>
+      </div>
+    </div>
+    <div class="grid gap-1.5">
+      <%= form.label :note, class: "font-semibold" do %>Note <span class="font-normal text-muted-foreground">Optional</span><% end %>
+      <%= form.text_area :note, rows: 2, class: "#{field_class} py-2" %>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <%= link_to "Cancel", (@commitment.course_id ? course_path(@commitment.course_id) : courses_path), class: "inline-flex min-h-9 items-center rounded-md px-4 font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { submit } %>
+    </div>
+  <% end %>
+<% end %>

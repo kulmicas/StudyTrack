@@ -100,6 +100,9 @@
                           min: 0, max: 1440, step: 1, inputmode: "numeric", aria: { describedby: "remaining_#{course.id}" },
                           class: "min-w-0 border-muted-foreground tabular-nums max-sm:min-h-11") %>
                     <p id="remaining_<%= course.id %>" class="text-xs tabular-nums text-muted-foreground"><%= recorded %> min recorded · <%= @result.target(course.id)&.kept? ? "done for today" : "#{[entry[:minutes].to_i - recorded, 0].max} min left" %></p>
+                    <% if (left = @week.left_for(course)) %>
+                      <p class="text-xs tabular-nums text-muted-foreground" data-week-left><%= left.zero? ? "This week’s hours are in" : "#{minutes_label(left)} left this week, #{@week.days_left == 1 ? "last day" : "#{@week.days_left} days to go"}" %></p>
+                    <% end %>
                   </div>
                 </div>
               </fieldset>

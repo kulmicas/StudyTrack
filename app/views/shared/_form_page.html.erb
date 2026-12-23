@@ -1,0 +1,15 @@
+<%# A single-form page: back link, title, optional hint, then the form in one card.
+    locals: heading:, back:, back_label:, hint: nil. Yields the card's content. %>
+<% content_for :title, heading %>
+<% content_for :topbar do %>
+  <%= link_to back, class: "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" do %>
+    <%= icon "chevron-left", class: "size-4 shrink-0" %><span class="truncate"><%= back_label %></span>
+  <% end %>
+<% end %>
+<div class="max-w-2xl space-y-6">
+  <header class="space-y-1">
+    <h1 class="wrap-anywhere font-display text-4xl font-semibold"><%= heading %></h1>
+    <% if local_assigns[:hint] %><p class="text-sm text-muted-foreground"><%= hint %></p><% end %>
+  </header>
+  <%= yield %>
+</div>

@@ -166,12 +166,21 @@ class AgentContext
           "id" => course.id, "name" => course.name, "archived" => course.archived_at.present?,
           "brief" => truncate(course.brief_md, BRIEF_LIMIT),
           "planned_minutes" => planned, "recorded_minutes" => (recorded / 60).floor,
-          "open_items" => open_items.fetch(course.id, 0),
+          "weekly_target" => weekly_target(course), "open_items" => open_items.fetch(course.id, 0),
           "next_deadlines" => Array(deadlines[course.id]).first(LIMITS[:deadlines_per_course]).map do |commitment|
             deadline_row(commitment)
           end
         }
       end
+    end
+
+    # The owner's hours for a normal week and what this calendar week still holds, or nil.
+    def weekly_target(course)
+      return unless course.weekly_minutes
+
+      @week ||= StudyWeek.new(study_day: @study_day, date: @today, now: @now)
+      { "minutes" => course.weekly_minutes, "recorded_minutes" => @week.minutes_for(course),
+        "left_minutes" => @week.left_for(course), "week_starts_on" => @week.first.iso8601 }
     end
 
     def deadline_row(commitment)

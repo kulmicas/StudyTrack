@@ -1,0 +1,4 @@
+<% course = @commitment.course %>
+<%= render layout: "shared/form_page", locals: { heading: "Add a deadline", back: (course ? course_path(course) : courses_path), back_label: course&.name || "Courses" } do %>
+  <%= render "form", submit: "Add deadline" %>
+<% end %>

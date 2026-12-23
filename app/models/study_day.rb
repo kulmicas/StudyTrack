@@ -78,6 +78,15 @@ class StudyDay
     boundary(date)...boundary(date + 1)
   end
 
+  # When the evening of a study day starts: the day is far enough along to close it.
+  EVENING_HOUR = 18
+
+  def evening_at(date)
+    Hours.new(timezone, EVENING_HOUR, nil, nil).boundary(date).clamp(boundary(date), boundary(date + 1))
+  end
+
+  def evening?(instant = Time.current) = instant >= evening_at(date_at(instant))
+
   # Owner-entered time to an instant. Accepts ISO 8601 with an offset, or local wall-clock time
   # ("2026-11-29T14:05", from <input type="datetime-local">) in the owner's timezone. A repeated
   # local hour resolves to the occurrence nearest `near`; a skipped one (DST gap) returns nil.

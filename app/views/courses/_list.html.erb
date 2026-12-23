@@ -1,7 +1,11 @@
 <section id="<%= dom_id(list) %>" class="list-section scroll-mt-20" aria-labelledby="<%= dom_id(list, :heading) %>">
   <%= render RubyUI::Card.new(class: "bg-card shadow-card") do %>
     <header class="space-y-1 px-4 py-3 sm:px-5">
-      <h3 id="<%= dom_id(list, :heading) %>" class="break-words font-display text-xl font-semibold"><%= list.name %></h3>
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="<%= dom_id(list, :heading) %>" class="min-w-0 break-words font-display text-xl font-semibold"><%= list.name %></h3>
+        <%= link_to edit_list_path(list), aria: { label: "Edit #{list.name}" }, title: "Add or edit work",
+              class: "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-sm:size-11" do %><%= icon "pencil", class: "size-4" %><% end %>
+      </div>
       <% if list.done_means.present? %>
         <p class="break-words text-sm text-muted-foreground"><%= list.done_means %></p>
       <% end %>
@@ -16,7 +20,7 @@
         <%= render partial: "courses/item", collection: facts.items %>
       </ul>
     <% else %>
-      <p class="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">No items yet. Import a syllabus or share a reading list with StudyTrack.</p>
+      <p class="border-t border-border px-4 py-3 text-sm text-muted-foreground sm:px-5">No items yet. Edit the list to add some.</p>
     <% end %>
   <% end %>
 </section>

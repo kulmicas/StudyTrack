@@ -41,19 +41,17 @@ class TodayController < ApplicationController
       !Item.open.joins(:list).merge(List.active).where(lists: { course_id: course_ids }).exists?
     )
     @dashboard = TodayDashboard.new(study_day: @study_day, date: @date, now: @now, activity: @activity,
-      allocations: @allocations.to_a, plan: @plan, running: @running, check_in_state: @check_in_state,
-      evening: @evening, has_courses: course_ids.any?)
+      allocations: @allocations.to_a, plan: @plan, running: @running, has_courses: course_ids.any?)
     @show_tour = params[:tour] == "1" || (Current.user.tour_dismissed_at.nil? && course_ids.any?)
   end
 
   private
     def load_check_in
-      local = @study_day.timezone.to_local(@now)
-      status = CheckInStatus.new(study_day: @study_day, date: @date)
+      @reminder = CheckInReminder.new(Current.user, now: @now)
+      @check_in_page = CheckInPage.new(owner: Current.user, date: @date, now: @now)
+      status = @check_in_page.status
       @check_in = status.check_in
       @check_in_state = status.state
-      # Evening: from 18:00, or past midnight before the rollover.
-      @evening = local.hour >= 18 || local.to_date > @date
       tomorrow = Allocation.where(study_date: @date + 1)
       @tomorrow_allocations = tomorrow.includes(:course).order(:course_id)
       @tomorrow = { minutes: tomorrow.sum(:minutes), courses: tomorrow.where("minutes > 0").count,

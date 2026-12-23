@@ -1,0 +1,36 @@
+<%# One course's row in the term view. locals: standing:, overview:, palette: %>
+<% course = standing.course %>
+<% deadline = standing.next_deadline %>
+<li>
+  <%= link_to course_path(course), data: { course_id: course.id },
+        class: "grid grid-cols-[36px_minmax(0,1fr)_16px] items-center gap-x-3 gap-y-3 px-4 py-4 text-sm hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 lg:grid-cols-[36px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_16px] lg:gap-x-6" do %>
+    <span class="grid size-9 place-items-center rounded-md text-xs font-bold <%= palette.soft(course) %> <%= palette.ink(course) %>" aria-hidden="true"><%= course_initials(course) %></span>
+    <span class="min-w-0">
+      <span class="block truncate font-bold" title="<%= course.name %>"><%= course.name %></span>
+      <span class="mt-0.5 block truncate text-xs text-muted-foreground"><%= last_studied_label(standing.last_studied_on, overview.date) %></span>
+    </span>
+    <span class="min-w-0 max-lg:order-1 max-lg:col-span-2 max-lg:col-start-2">
+      <span class="block text-xs tabular-nums text-muted-foreground">
+        <strong class="text-sm font-semibold text-foreground"><%= minutes_label(standing.minutes) %></strong><%= standing.target ? " of #{minutes_label(standing.target)}" : " this week" %>
+      </span>
+      <% if standing.target %>
+        <span class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span class="block h-full rounded-full <%= palette.fill(course) %>" style="width: <%= (100 * standing.progress).round(1) %>%"></span></span>
+      <% end %>
+    </span>
+    <span class="min-w-0 text-xs text-muted-foreground max-lg:order-2 max-lg:col-span-2 max-lg:col-start-2">
+      <% if deadline %>
+        <span class="block truncate" title="<%= deadline.title %>"><strong class="font-semibold text-foreground"><%= deadline.title %></strong> · <%= countdown_label(overview.days_left(deadline)).downcase %></span>
+      <% else %>
+        <span class="block">No deadline ahead</span>
+      <% end %>
+      <% if standing.unanswered.positive? %>
+        <span class="mt-0.5 block font-semibold text-destructive-ink"><%= pluralize(standing.unanswered, "past deadline") %> to answer</span>
+      <% elsif standing.runway&.open&.positive? %>
+        <span class="mt-0.5 block tabular-nums"><%= standing.runway.done %> of <%= standing.runway.total %> done · <%= standing.runway.per_day %> a day to be ready</span>
+      <% elsif standing.work_total.positive? %>
+        <span class="mt-0.5 block tabular-nums"><%= standing.work_done %> of <%= pluralize(standing.work_total, "item") %> done</span>
+      <% end %>
+    </span>
+    <%= icon "chevron-right", class: "size-4 text-muted-foreground max-lg:col-start-3 max-lg:row-start-1" %>
+  <% end %>
+</li>

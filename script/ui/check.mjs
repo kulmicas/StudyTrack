@@ -331,7 +331,7 @@ await inViewports([], async (page, run, viewport) => {
     await page.goto(`${BASE}/`)
   }
   const pages = [["plan", "/day_plans/" + await page.$eval("time[data-today-date]", t => t.getAttribute("datetime")) + "/edit"],
-    ["settings", "/settings"], ["session-edit", `/study_sessions/${seeded}/edit`], ["session-add", "/study_sessions/new"], ["courses", "/courses"], ["course-show", `/courses/${seededCourse}`], ["progress", "/progress"]]
+    ["settings", "/settings"], ["session-edit", `/study_sessions/${seeded}/edit`], ["session-add", "/study_sessions/new"], ["courses", "/courses"], ["course-new", "/courses/new"], ["course-edit", `/courses/${seededCourse}/edit`], ["deadline-new", "/commitments/new"], ["coursework-new", `/courses/${seededCourse}/lists/new`], ["course-show", `/courses/${seededCourse}`], ["progress", "/progress"]]
   for (const [name, path] of pages) {
     if (!wanted(name)) continue
     await page.goto(BASE + path)
@@ -402,6 +402,42 @@ await inViewports([], async (page, run, viewport) => {
       await page.getByRole("button", { name: "Revoke your Muse's token" }).click()
       await page.getByRole("button", { name: "Connect Muse" }).waitFor()
     }
+  }
+  if (wanted("today-evening")) {
+    seedState("owner_evening")
+    await page.goto(`${BASE}/`)
+    await page.getByRole("heading", { name: "How did today go?" }).waitFor()
+    await run("today-evening")
+    // The whole check-in opens in the banner, and survives the page being redrawn.
+    const banner = page.locator("[data-check-in-reminder]")
+    const words = banner.getByLabel("What happened, and why?")
+    await banner.getByRole("button", { name: "Open check-in" }).click()
+    await words.fill("Lab ran long.")
+    await banner.locator("label:has(input[value='4'])").click()
+    await banner.locator("label:has(input[value='low_energy'])").click()
+    await run("today-evening-open")
+    await page.reload()
+    await words.waitFor()
+    if (await words.inputValue() !== "Lab ran long." || !await banner.locator("input[value='4']").isChecked() || !await banner.locator("input[value='low_energy']").isChecked()) {
+      failures++
+      console.log("FAIL the open check-in lost its answers when the page reloaded")
+    }
+    await banner.getByRole("button", { name: "Close" }).click()
+    await words.waitFor({ state: "hidden" })
+    await page.goto(`${BASE}/check_in`)
+    if (await page.getByLabel("How did today go?").inputValue() !== "Lab ran long.") {
+      failures++
+      console.log("FAIL the check-in page did not pick up what was written on Today")
+    }
+    await page.goto(`${BASE}/`)
+    await banner.getByRole("button", { name: "Open check-in" }).click()
+    await banner.getByRole("button", { name: /^(Check in and plan tomorrow|Save check-in)$/ }).click()
+    await page.locator("section[aria-label='Check-in conversation']").waitFor()
+    if (await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith("check-in-")))) {
+      failures++
+      console.log("FAIL a sent check-in left its draft behind")
+    }
+    seedState("owner")
   }
   if (wanted("today-grouped")) {
     seedState("grouped_today")

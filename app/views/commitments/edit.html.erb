@@ -1,0 +1,8 @@
+<%= render layout: "shared/form_page", locals: { heading: "Edit deadline", back: course_path(@commitment.course_id), back_label: @commitment.course.name } do %>
+  <%= render "form", submit: "Save changes" %>
+  <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+    <p class="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">Added by mistake? Delete it. If you stopped pursuing it, drop it on the course page so the history stays.</p>
+    <%= button_to "Delete deadline", commitment_path(@commitment), method: :delete, class: secondary_action_class,
+          form: { data: { turbo_confirm: "Delete this deadline? This can’t be undone." } } %>
+  </div>
+<% end %>

@@ -54,7 +54,7 @@ Your data stays in the volume. Download a backup first (see below) before a big 
 
 - **Settings → Your data → Download** gives you one `.sqlite3` file with everything in it. Keep it private, and keep it somewhere other than the server. **Export as JSON** is for reading your data elsewhere and can't be restored.
 - StudyTrack also saves a copy of the database every day it’s running, in `/rails/storage/backups`, and keeps the last 14. Download any of them under **Settings → Your data → Automatic backups**. They protect you from mistakes, not from losing the machine, so still keep a download somewhere else.
-- To restore, upload a backup under **Restore a backup** and type `RESTORE`. StudyTrack restarts itself and keeps a safety copy of the current database in the volume. Restore clears integration tokens. Create replacements in Settings for each connected app. Use a backup from the same StudyTrack version. Saved AI settings need the original `SECRET_KEY_BASE`.
+- To restore, upload a backup under **Restore a backup** and type `RESTORE`. StudyTrack restarts itself and keeps a safety copy of the current database in the volume. Restore clears integration tokens. Create replacements in Settings for each connected app. A backup from an earlier version is updated to this one first; one from a newer version needs StudyTrack updated. Saved AI settings need the original `SECRET_KEY_BASE`.
 - To wipe everything and start again from `/setup`, use **Factory reset** under **Settings → Your data** and type `RESET`. StudyTrack saves a safety snapshot (`*.before-reset-*.sqlite3`) in `/rails/storage` before erasing the database.
 - For a file-level copy of the volume: `docker compose cp studytrack:/rails/storage ./storage-copy`.
 
@@ -92,7 +92,7 @@ Paste this into a coding agent that has a terminal on the machine (Claude Code, 
 
 ### Restore internals
 
-A restore upload is validated and staged in the volume. StudyTrack then stops Puma and its embedded queue gracefully, and Docker's `restart: unless-stopped` starts the container again. On startup, `bin/rails studytrack:prepare` saves a consistent copy of the current database as `*.before-restore-*.sqlite3` in the volume, applies the staged backup and runs `db:prepare`. To undo a restore, upload that safety copy through Settings. In development, `bin/dev` exits after a restore; run it again to finish.
+A restore upload is validated and staged in the volume. A backup from an earlier version is migrated on the staged copy (`studytrack:migrate_backup`, in its own process) and then held to the current schema, so nothing is activated that this version can’t open. StudyTrack then stops Puma and its embedded queue gracefully, and Docker's `restart: unless-stopped` starts the container again. On startup, `bin/rails studytrack:prepare` saves a consistent copy of the current database as `*.before-restore-*.sqlite3` in the volume, applies the staged backup and runs `db:prepare`. To undo a restore, upload that safety copy through Settings. In development, `bin/dev` exits after a restore; run it again to finish.
 
 If the app can't start and you have to replace the database by hand:
 

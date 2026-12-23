@@ -52,10 +52,16 @@
           <%= link_to "Plan by hand", edit_day_plan_path(@date), class: "inline-flex h-8 items-center rounded-md px-2 text-xs font-semibold text-primary hover:underline max-sm:h-11" %>
         </div>
       <% else %>
-        <p class="text-[13px] leading-5 text-muted-foreground">Give each course some minutes, or ask StudyTrack to plan the day.</p>
+        <p class="text-[13px] leading-5 text-muted-foreground"><%= Current.user.assistant_ready? ? "StudyTrack can plan it around your deadlines, or you can set the minutes yourself." : "Give each course some minutes." %></p>
         <div class="mt-1 flex flex-wrap items-center gap-2">
-          <%= link_to edit_day_plan_path(@date), class: "inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-sm:h-11" do %><%= icon "plus", class: "size-3.5" %>Plan today<% end %>
-          <%= link_to "Ask StudyTrack", agent_chat_path(view: "today"), class: "inline-flex h-8 items-center rounded-md px-2 text-xs font-semibold text-primary hover:underline max-sm:h-11" %>
+          <% if Current.user.assistant_ready? %>
+            <%# One tap from an empty day to a plan, for the morning after a missed check-in. %>
+            <%= button_to agent_chat_path, params: { view: "today", plan_date: @date.iso8601, message: "Plan today for me." },
+                  class: "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-sm:h-11" do %><%= icon "sparkles", class: "size-3.5" %>Plan today for me<% end %>
+            <%= link_to "Plan by hand", edit_day_plan_path(@date), class: "inline-flex h-8 items-center rounded-md px-2 text-xs font-semibold text-primary hover:underline max-sm:h-11" %>
+          <% else %>
+            <%= link_to edit_day_plan_path(@date), class: "inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-sm:h-11" do %><%= icon "plus", class: "size-3.5" %>Plan today<% end %>
+          <% end %>
         </div>
       <% end %>
     </div>

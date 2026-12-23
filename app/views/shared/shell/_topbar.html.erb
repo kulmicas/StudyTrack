@@ -7,8 +7,17 @@
       <% end %>
     <% end %>
     <div class="min-w-0 flex-1"><%= yield :topbar %></div>
-    <% if content_for?(:topbar_actions) %>
-      <div class="flex min-w-0 items-center justify-end gap-2"><%= yield :topbar_actions %></div>
+    <%# Today leads with the reminder itself. %>
+    <% check_in = shell_check_in_due? && !controller_name.in?(%w[today check_ins]) %>
+    <% if check_in || content_for?(:topbar_actions) %>
+      <div class="flex min-w-0 items-center justify-end gap-2">
+        <% if check_in %>
+          <%= link_to check_in_path, data: { check_in_due: true }, class: "inline-flex h-9 shrink-0 items-center gap-2 rounded-[7px] bg-highlight px-3.5 text-xs font-bold text-highlight-foreground shadow-highlight hover:bg-highlight/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:h-11" do %>
+            <%= icon "moon", class: "size-4" %>Check in
+          <% end %>
+        <% end %>
+        <%= yield :topbar_actions %>
+      </div>
     <% end %>
   </header>
   <%= render RubyUI::SheetContent.new(side: :left, label: "Navigation",

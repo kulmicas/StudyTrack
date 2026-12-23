@@ -36,6 +36,41 @@ module CourseworkHelper
   # Every new course gets an implicit "Loose" list for stray items.
   def implicit_loose_list?(list) = list.name == "Loose" && list.position.zero?
 
+  # "Exam", shown where the kind changes what the date means. Hand-ins and other tasks need no label.
+  def commitment_kind_tag(commitment)
+    label = { "exam" => "Exam", "gate" => "Requirement" }[commitment.kind] or return
+    tag.span(label, class: "rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground")
+  end
+
+  COMMITMENT_KIND_OPTIONS = [ [ "Hand-in", "submission" ], [ "Exam", "exam" ],
+    [ "Requirement to pass or take part", "gate" ], [ "Something else", "task" ] ].freeze
+
+  # "Studied today", "Last studied 4 days ago".
+  def last_studied_label(date, today)
+    return "Not studied yet" unless date
+
+    case days = (today - date).to_i
+    when 0 then "Studied today"
+    when 1 then "Last studied yesterday"
+    else "Last studied #{days} days ago"
+    end
+  end
+
+  # Hours for the weekly target field: 90 minutes is "1.5".
+  def weekly_hours_value(course)
+    return unless course.weekly_minutes
+
+    (course.weekly_minutes / 60.0).round(2).to_s.delete_suffix(".0")
+  end
+
+  def week_heading(starts_on, this_week)
+    case ((starts_on - this_week) / 7).to_i
+    when 0 then "This week"
+    when 1 then "Next week"
+    else "Week of #{starts_on.strftime("%-d %B")}"
+    end
+  end
+
   def course_countdown_label(days)
     days.positive? ? "In #{pluralize(days, 'day')}" : countdown_label(days)
   end

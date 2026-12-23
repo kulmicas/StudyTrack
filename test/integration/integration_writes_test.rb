@@ -29,6 +29,20 @@ class IntegrationWritesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Stats", "#ABCDEF" ], course.reload.values_at(:name, :color)
 
+    write :patch, "/api/v1/courses/#{course.id}", { weekly_minutes: 180, expected_event_id: cursor }
+    assert_response :ok
+    assert_schema "CourseWriteResult", response.parsed_body
+    get "/api/v1/agent/context", headers: @muse
+    assert_schema "AgentContext", response.parsed_body
+    target = response.parsed_body.fetch("courses").find { |row| row["id"] == course.id }.fetch("weekly_target")
+    assert_equal [ 180, 0, 180 ], target.values_at("minutes", "recorded_minutes", "left_minutes")
+    get "/api/v1/agent/context.md", headers: @muse
+    assert_match(/Stats.*this week: 0 min of the 3 h target/, response.body)
+    write :patch, "/api/v1/courses/#{course.id}", { weekly_minutes: 0, expected_event_id: cursor }
+    assert_response :unprocessable_entity
+    write :patch, "/api/v1/courses/#{course.id}", { weekly_minutes: nil, expected_event_id: cursor }
+    assert_nil course.reload.weekly_minutes
+
     running = Ops::StartTimer.call(actor: "owner", course_id: course.id)
     write :patch, "/api/v1/courses/#{course.id}", { archived: true, expected_event_id: cursor }
     assert_response :unprocessable_entity

@@ -1,0 +1,29 @@
+<%# One deadline in the term view. locals: commitment:, overview:, palette:, overdue: %>
+<% days = overview.days_left(commitment) %>
+<% runway = overview.runway(commitment) unless overdue %>
+<li class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+  <%= render "today/date_badge", date: commitment.due_on, overdue: %>
+  <div class="min-w-0 flex-1 basis-40">
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold">
+      <%= link_to overdue ? outcome_question(commitment) : commitment.title, edit_commitment_path(commitment), class: "inline-flex min-h-11 min-w-0 items-center wrap-anywhere hover:underline sm:min-h-6 focus-visible:outline-2 focus-visible:outline-ring" %>
+      <%= commitment_kind_tag(commitment) %>
+    </p>
+    <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <span class="size-1.5 shrink-0 rounded-full <%= palette.fill(commitment.course) %>" aria-hidden="true"></span><span class="truncate"><%= commitment.course.name %></span>
+    </p>
+  </div>
+  <% if overdue %>
+    <div class="flex flex-wrap gap-2">
+      <% [ [ commitment.completion_action, "met" ], [ "Missed", "missed" ] ].each do |label, outcome| %>
+        <%= button_to label, commitment_outcome_path(commitment), method: :patch, params: { outcome: }, class: secondary_action_class %>
+      <% end %>
+    </div>
+  <% else %>
+    <p class="text-right text-xs tabular-nums text-muted-foreground max-sm:w-full max-sm:pl-14 max-sm:text-left">
+      <strong class="font-semibold text-foreground"><%= countdown_label(days) %></strong><%= " · #{commitment.due_time}" if commitment.due_time %>
+      <% if runway %>
+        <span class="block"><%= runway.done %> of <%= runway.total %> done<%= " · #{runway.per_day} a day to be ready" if runway.open.positive? && days.positive? %></span>
+      <% end %>
+    </p>
+  <% end %>
+</li>

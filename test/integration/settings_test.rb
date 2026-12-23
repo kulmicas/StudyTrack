@@ -55,11 +55,11 @@ class SettingsTest < ActionDispatch::IntegrationTest
 
     assert_queries_match(/FROM "(courses|commitments)"/, count: 1) { get settings_path }
     assert_response :success
-    assert_select "aside nav[aria-label=Courses] a[href=?]", course_path(@course) do
+    assert_select "aside nav[aria-label='My courses'] a[href=?]", course_path(@course) do
       assert_select "strong", "Math"
       assert_select "span[title=PS4]", text: /3 days\s*· PS4/
     end
-    assert_select "aside nav[aria-label=Courses] a[href=?]", course_path(art), text: /No deadline/
+    assert_select "aside nav[aria-label='My courses'] a[href=?]", course_path(art), text: /No deadline/
     assert_select "aside a[href=?]", course_path(archived), count: 0
   end
 
@@ -105,6 +105,29 @@ class SettingsTest < ActionDispatch::IntegrationTest
 
   test "restore rejects a backup made by another schema version" do
     reject_restore upload(sqlite_backup(versions: [ "20200101000000" ])), /different version of StudyTrack/
+  end
+
+  test "a backup from an earlier version is updated and restored; a changed or newer one is refused" do
+    versions = ApplicationRecord.connection_pool.migration_context.get_all_versions.sort.map(&:to_s)
+    downgrade = "ALTER TABLE courses DROP COLUMN weekly_minutes"
+    directory = Pathname(@tmpdir).join("older").tap(&:mkpath)
+    restore = DatabaseRestore.new(path: directory.join("development.sqlite3"))
+
+    restore.stage!(sqlite_backup(versions: versions[0...-1], sql: downgrade))
+    SQLite3::Database.open(directory.join("restore/pending.sqlite3").to_s, readonly: true) do |staged|
+      assert_equal "Math", staged.get_first_value("SELECT name FROM courses")
+      assert_equal versions.last, staged.get_first_value("SELECT max(version) FROM schema_migrations")
+    end
+
+    { sqlite_backup(versions: versions[0...-1], sql: "#{downgrade}; ALTER TABLE users ADD COLUMN extra TEXT") => /database schema/,
+      sqlite_backup(versions: versions[0...-1]) => /could not be updated/,
+      sqlite_backup(versions: [ *versions, "20990101000000" ]) => /newer or different version/,
+      sqlite_backup(versions: versions[0...-1], sql: "CREATE TRIGGER t AFTER INSERT ON courses BEGIN DELETE FROM users; END") => /not a StudyTrack backup/
+    }.each do |backup, message|
+      other = Pathname(@tmpdir).join(SecureRandom.hex(4)).tap(&:mkpath)
+      error = assert_raises(BackupFile::Invalid) { DatabaseRestore.new(path: other.join("development.sqlite3")).stage!(backup) }
+      assert_match message, error.message
+    end
   end
 
   test "restore rejects a damaged database" do

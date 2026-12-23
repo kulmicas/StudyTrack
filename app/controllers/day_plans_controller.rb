@@ -51,6 +51,7 @@ class DayPlansController < ApplicationController
       @plan = DayPlan.for_date(@date)
       @activity = DayActivity.new(study_day:, date: @date)
       @result = PlanResult.for_date(study_day:, date: @date, activity: @activity)
+      @week = StudyWeek.new(study_day:, date: @date)
       @operation_id = SecureRandom.uuid
       @selected_ids = @plan.items.ids
       selected = @plan.items

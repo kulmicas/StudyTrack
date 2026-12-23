@@ -254,8 +254,13 @@ end
   ProgressMark, Item, List, Commitment, StudySession, Allocation, DayPlan, Course, User ].each(&:delete_all)
 exit if ARGV.first == "empty"
 
+# Today looks different from the evening on, so the owner lives where it is afternoon now, or evening
+# for "owner_evening". The pages then look the same whenever the checks run.
+local_hour = ARGV.first == "owner_evening" ? 20 : 14
+timezone = TZInfo::Timezone.all_country_zones.find { |zone| zone.now.hour == local_hour }.identifier
+
 now = Time.current
-owner = DemoData.load(now:)
+owner = DemoData.load(now:, timezone:)
 day = StudyDay.new(owner)
 today = day.date_at(now)
 linear, organic, software, history = Course.order(:id).to_a

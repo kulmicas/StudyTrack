@@ -208,6 +208,7 @@ module Api
 
         def course_data(course)
           { "id" => course.id, "name" => course.name, "color" => course.color, "brief_md" => course.brief_md,
+            "weekly_minutes" => course.weekly_minutes,
             "archived" => course.archived_at.present? }
         end
 

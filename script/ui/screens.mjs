@@ -13,7 +13,7 @@
 // States: today, today-empty, today-grouped, onboarding-empty, onboarding-ready, onboarding-over-limit, checkin-form,
 // checkin-form-graded, checkin-pending, checkin-reply, checkin-assistant-off, checkin-adjust, chat,
 // replan-dialog-off, replan-dialog, replan-result, plan-edit, plan-edit-error, session-edit,
-// session-edit-error, session-add, session-edit-long, today-forgotten-timer, courses, course-show, course-intake, course-intake-off, review, settings,
+// session-edit-error, session-add, session-edit-long, today-forgotten-timer, courses, course-new, course-edit, course-show, deadline-new, deadline-edit, coursework-new, coursework-edit, today-evening, today-evening-open, review-evening, course-intake, course-intake-off, review, settings,
 // settings-models, settings-integrations, settings-muse, settings-integrations-error, setup-1, setup-2.
 // Add a state to STATES below (name, seed state, steps).
 import { chromium } from "playwright-core"
@@ -131,7 +131,34 @@ const STATES = [
   }],
   ["courses", "clear_check_in", async page => {
     await page.goto(`${BASE}/courses`)
-    await page.getByRole("heading", { name: "Active courses" }).waitFor()
+    await page.getByRole("heading", { name: "Deadlines ahead" }).waitFor()
+  }],
+  ["course-new", "clear_check_in", page => page.goto(`${BASE}/courses/new`)],
+  ["course-edit", "clear_check_in", page => openCourse(page, "/edit")],
+  ["deadline-new", "clear_check_in", page => page.goto(`${BASE}/commitments/new`)],
+  ["deadline-edit", "clear_check_in", async page => {
+    await openCourse(page)
+    await page.getByRole("link", { name: "Edit Midterm" }).click()
+    await page.getByRole("heading", { name: "Edit deadline" }).waitFor()
+  }],
+  ["coursework-new", "clear_check_in", page => openCourse(page, "/lists/new")],
+  ["coursework-edit", "clear_check_in", async page => {
+    await openCourse(page)
+    await page.getByRole("link", { name: "Edit Textbook sections" }).click()
+    await page.getByRole("heading", { name: "On this list" }).waitFor()
+  }],
+  ["today-evening", "owner_evening", async page => {
+    await page.goto(`${BASE}/`)
+    await page.getByRole("heading", { name: "How did today go?" }).waitFor()
+  }],
+  ["today-evening-open", "owner_evening", async page => {
+    await page.goto(`${BASE}/`)
+    await page.locator("[data-check-in-reminder] label:has(input[value='4'])").click()
+    await page.locator("[data-check-in-reminder]").getByLabel("What happened, and why?").fill("Lab ran long, then a good hour of algebra.")
+  }],
+  ["review-evening", "owner_evening", async page => {
+    await page.goto(`${BASE}/progress`)
+    await page.getByRole("link", { name: "Check in", exact: true }).waitFor()
   }],
   ["course-show", "clear_check_in", async page => {
     await openCourse(page)
@@ -297,7 +324,8 @@ const emptyOwnerStates = selected.filter(([, state]) => state === "empty_owner")
 const groupedStates = selected.filter(([, state]) => state === "grouped_today")
 // These replace the seeded sessions, so they run last.
 const forgottenStates = selected.filter(([, state]) => state === "forgotten_timer")
-const signedInStates = selected.filter(([, state]) => !["empty", "empty_owner", "grouped_today", "forgotten_timer"].includes(state))
+const eveningStates = selected.filter(([, state]) => state === "owner_evening")
+const signedInStates = selected.filter(([, state]) => !["empty", "empty_owner", "grouped_today", "forgotten_timer", "owner_evening"].includes(state))
 const browser = await chromium.launch({ executablePath: chromiumPath(), args: ["--font-render-hinting=none"] })
 let count = 0
 let seededSession, seededCourse
@@ -324,6 +352,10 @@ try {
     await capture(groupedStates, { reset: true })
   }
   if (forgottenStates.length) await capture(forgottenStates, { reset: true })
+  if (eveningStates.length) {
+    seed("owner_evening")
+    await capture(eveningStates)
+  }
 } finally {
   await browser.close()
 }

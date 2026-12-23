@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: StudyTrack Integration API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Private, single-owner API for study state, a rich agent context brief, timers, event updates,
     expiring external context, and audited writes that let a personal agent do what the owner does:
@@ -619,6 +619,11 @@ paths:
                 brief_md:
                   description: What the course is and how it's assessed, in Markdown. Shown to planning and agents.
                   $ref: '#/components/schemas/NullableText'
+                weekly_minutes:
+                  description: Minutes the owner means to give the course in a normal week, or null for no target. The owner's own choice; never estimate it.
+                  type: [integer, 'null']
+                  minimum: 1
+                  maximum: 10080
       responses:
         '201':
           description: The course, the new event cursor and today's slice.
@@ -669,6 +674,11 @@ paths:
                 brief_md:
                   description: What the course is and how it's assessed, in Markdown. Shown to planning and agents.
                   $ref: '#/components/schemas/NullableText'
+                weekly_minutes:
+                  description: Minutes the owner means to give the course in a normal week, or null for no target. The owner's own choice; never estimate it.
+                  type: [integer, 'null']
+                  minimum: 1
+                  maximum: 10080
                 archived:
                   type: boolean
                 expected_event_id:
@@ -729,9 +739,9 @@ paths:
                   description: IANA timezone of due_time, when it differs from the owner's.
                   $ref: '#/components/schemas/NullableText'
                 kind:
-                  description: task (default) is work to do; submission is something handed in; gate is an eligibility requirement such as attendance or a passed prerequisite.
+                  description: task (default) is work to do; submission is something handed in; exam is an exam, midterm or test; gate is an eligibility requirement such as attendance or a passed prerequisite.
                   type: string
-                  enum: [task, submission, gate]
+                  enum: [task, submission, exam, gate]
                 note:
                   $ref: '#/components/schemas/NullableText'
       responses:
@@ -789,9 +799,9 @@ paths:
                   description: IANA timezone of due_time, when it differs from the owner's.
                   $ref: '#/components/schemas/NullableText'
                 kind:
-                  description: task (default) is work to do; submission is something handed in; gate is an eligibility requirement such as attendance or a passed prerequisite.
+                  description: task (default) is work to do; submission is something handed in; exam is an exam, midterm or test; gate is an eligibility requirement such as attendance or a passed prerequisite.
                   type: string
-                  enum: [task, submission, gate]
+                  enum: [task, submission, exam, gate]
                 note:
                   $ref: '#/components/schemas/NullableText'
                 expected_event_id:
@@ -1559,7 +1569,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, name, archived, brief, planned_minutes, recorded_minutes, open_items, next_deadlines]
+            required: [id, name, archived, brief, planned_minutes, recorded_minutes, weekly_target, open_items, next_deadlines]
             properties:
               id:
                 $ref: '#/components/schemas/Id'
@@ -1573,6 +1583,19 @@ components:
                 type: integer
               recorded_minutes:
                 type: integer
+              weekly_target:
+                description: The owner's hours for a normal week and what is left of them this calendar week (Monday to Sunday), or null without a target.
+                type: [object, 'null']
+                required: [minutes, recorded_minutes, left_minutes, week_starts_on]
+                properties:
+                  minutes:
+                    type: integer
+                  recorded_minutes:
+                    type: integer
+                  left_minutes:
+                    type: integer
+                  week_starts_on:
+                    $ref: '#/components/schemas/Date'
               open_items:
                 type: integer
               next_deadlines:
@@ -1588,7 +1611,7 @@ components:
                       type: string
                     kind:
                       type: string
-                      enum: [task, submission, gate]
+                      enum: [task, submission, exam, gate]
                     due_on:
                       $ref: '#/components/schemas/Date'
                     due_time:
@@ -2000,7 +2023,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [task, submission, gate]
+          enum: [task, submission, exam, gate]
         due_on:
           $ref: '#/components/schemas/Date'
         due_time:
@@ -2096,7 +2119,7 @@ components:
           $ref: '#/components/schemas/AgentToday'
     Course:
       type: object
-      required: [id, name, color, brief_md, archived]
+      required: [id, name, color, brief_md, weekly_minutes, archived]
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -2106,6 +2129,8 @@ components:
           type: string
         brief_md:
           $ref: '#/components/schemas/NullableText'
+        weekly_minutes:
+          type: [integer, 'null']
         archived:
           type: boolean
     Commitment:
@@ -2120,7 +2145,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [task, submission, gate]
+          enum: [task, submission, exam, gate]
         due_on:
           $ref: '#/components/schemas/Date'
         due_time:

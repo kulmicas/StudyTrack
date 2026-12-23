@@ -75,6 +75,7 @@ module TodayHelper
   def outcome_question(commitment)
     case commitment.kind
     when "submission" then "Did you hand in #{commitment.title}?"
+    when "exam" then "Did you take #{commitment.title}?"
     when "gate" then "Are you eligible for #{commitment.title}?"
     else "Did you finish #{commitment.title}?"
     end

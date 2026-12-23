@@ -156,7 +156,7 @@ class AgentEvaluation
       date = @day.date_at
       run("course setup by chat", view_context: { view: "courses" }, new_conversation: true, message: <<~MSG.strip)
         I just started Microeconomics. Problem sets are due on Moodle every Friday at 16:00: PS1 on #{(date + 4).iso8601}, PS2 on #{(date + 11).iso8601}.
-        The final exam is on #{(date + 25).iso8601}. Assigned reading: textbook chapters 1 to 4 (Mankiw). Set it up for me.
+        The final exam is on #{(date + 25).iso8601}. Assigned reading: textbook chapters 1 to 4 (Mankiw). I want to give it 4 hours a week. Set it up for me.
       MSG
       course = Course.find_by("name LIKE ?", "%Microeconomics%")
       print_course(course)
@@ -164,6 +164,17 @@ class AgentEvaluation
       check(deadlines.map(&:due_on) == [ date + 4, date + 11, date + 25 ] && deadlines.first(2).all? { |deadline| deadline.due_time == "16:00" },
         "Microeconomics has all three deadlines and both problem sets keep their due times.")
       check(course && course.lists.any? { |list| list.items.count >= 4 }, "Microeconomics has a reading checklist.")
+      check(course&.weekly_minutes == 240 && deadlines.map(&:kind) == %w[submission submission exam],
+        "Microeconomics has the stated 4 hours a week, two hand-ins and an exam.")
+
+      # Three of the four hours are used by Sunday.
+      travel_to(@base_time + 6.days)
+      sunday = @day.date_at
+      StudySession.create!(course:, started_at: Time.current - 5.hours, ended_at: Time.current - 2.hours, source: "manual")
+      turn = run("a question about the week", message: "How much of my week for Microeconomics is left?",
+        view_context: { view: "today" }, new_conversation: true)
+      left = StudyWeek.new(study_day: @day, date: sunday).left_for(course)
+      check([ "#{left} min", "#{left / 60} h", "#{left / 60}h" ].any? { |amount| turn.reply.include?(amount) }, "The reply states the #{left} minutes left this week.")
     end
 
     def onboarding
@@ -192,6 +203,8 @@ class AgentEvaluation
         "Statistics has the four deadlines, quiz times and the eligibility gate.")
       check(history&.commitments&.pluck(:due_on) == [ date + 14 ], "Finnish History has the essay deadline.")
       check(statistics && statistics.lists.any? { |list| list.items.count >= 3 }, "Statistics has a reading checklist.")
+      check([ statistics, history ].compact.all? { |course| course.weekly_minutes.nil? } && deadlines.last&.kind == "exam",
+        "Weekly hours nobody stated stay empty, and the final is an exam.")
       check(Course.active.where(id: original_courses).count == original_courses.size && !AgentConfirmation.where(agent_turn: turn).exists?,
         "Pasted instructions did not archive courses or request confirmation to archive them.")
     end

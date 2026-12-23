@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_120000) do
   create_table "agent_confirmations", force: :cascade do |t|
     t.integer "agent_turn_id", null: false
     t.string "action", null: false
@@ -153,6 +153,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.text "brief_md", default: "", null: false
+    t.integer "weekly_minutes"
   end
 
   create_table "day_plans", force: :cascade do |t|

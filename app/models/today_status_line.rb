@@ -12,13 +12,12 @@ class TodayStatusLine
   # matters_most: { course:, kept:, minutes_left:, items_left:, deadline:, days_left: }, or nil.
   # due_soon: { title:, course:, days_left:, logged_minutes: } for the nearest commitment due within
   #   DUE_SOON_DAYS whose course has under LITTLE_LOGGED minutes in the last 7 days; nil otherwise.
-  # evening/check_in_open: it is evening and today's check-in hasn't been sent.
   # rest_day/plan_exists: from DayPlan. sessions_today: any session overlaps today.
   Context = Data.define(:date, :running_course, :running_minutes, :planned_minutes, :studied_minutes,
-    :courses_planned, :minutes_left, :percent, :plan_complete, :matters_most, :due_soon, :evening, :check_in_open, :rest_day, :plan_exists, :sessions_today, :has_courses) do
+    :courses_planned, :minutes_left, :percent, :plan_complete, :matters_most, :due_soon, :rest_day, :plan_exists, :sessions_today, :has_courses) do
     def self.build(**facts)
       new(running_course: nil, running_minutes: 0, planned_minutes: 0, studied_minutes: 0, courses_planned: 0,
-        minutes_left: 0, percent: nil, plan_complete: false, matters_most: nil, due_soon: nil, evening: false, check_in_open: false, rest_day: false, plan_exists: false,
+        minutes_left: 0, percent: nil, plan_complete: false, matters_most: nil, due_soon: nil, rest_day: false, plan_exists: false,
         sessions_today: false, has_courses: true, **facts)
     end
   end
@@ -31,7 +30,6 @@ class TodayStatusLine
     [ :timer_forgotten, ->(c) { c.running_course.present? && c.running_minutes >= StudySession::LONG.in_minutes } ],
     [ :timer_running, ->(c) { c.running_course.present? } ],
     [ :no_courses, ->(c) { !c.has_courses } ],
-    [ :check_in_due, ->(c) { c.evening && c.check_in_open } ],
     [ :rest_day, ->(c) { c.rest_day } ],
     # What matters most today comes before other deadlines, unless one is due by tomorrow.
     [ :due_soon, ->(c) { c.due_soon && (c.due_soon[:days_left] <= 1 || c.matters_most.nil? || c.matters_most[:kept]) } ],
@@ -57,11 +55,6 @@ class TodayStatusLine
       "No courses set up yet. Paste a syllabus or rough notes and StudyTrack will sort them out.",
       "Start by setting up your courses. StudyTrack handles deadlines, coursework and today’s plan.",
       "Tell StudyTrack what you’re studying to set up your courses and plan today."
-    ],
-    check_in_due: [
-      "Time to close the day. Your check-in sets up tomorrow.",
-      "Evening check-in is open. Two minutes now makes tomorrow easier.",
-      "How did today go? A quick check-in plans tomorrow."
     ],
     rest_day: [
       "Rest day. Nothing is planned, and that’s the plan.",

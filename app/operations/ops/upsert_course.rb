@@ -8,7 +8,7 @@ module Ops
       transaction do
         course = course_id ? Course.find(course_id) : Course.new
         created = course.new_record?
-        attrs = attributes.slice(:name, :color, :brief_md)
+        attrs = attributes.slice(:name, :color, :brief_md, :weekly_minutes)
         attrs[:color] = CoursePalette.next_color if created && !attrs.key?(:color)
         course.assign_attributes(attrs)
         save(course)

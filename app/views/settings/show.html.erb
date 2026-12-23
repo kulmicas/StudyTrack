@@ -205,7 +205,7 @@
             <%= form.file_field :file,
                   class: "min-h-9 w-full min-w-0 rounded-md border border-muted-foreground px-3 py-2 file:mr-3 file:font-semibold focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11",
                   accept: ".sqlite3,application/vnd.sqlite3", aria: { describedby: "backup-file-hint" } %>
-            <p id="backup-file-hint" class="text-xs text-muted-foreground">A .sqlite3 file from Download a backup, made with this version of StudyTrack.</p>
+            <p id="backup-file-hint" class="text-xs text-muted-foreground">A .sqlite3 file from Download a backup or Automatic backups. Backups from earlier versions are updated first.</p>
           </div>
           <div class="grid gap-1.5">
             <%= form.label :confirmation, "Type RESTORE to confirm", for: "restore_confirmation", class: "font-semibold" %>

@@ -4,7 +4,7 @@ module Api
     class CoursesController < BaseController
       before_action -> { require_scope!("coursework:write") }
 
-      FIELDS = { name: :string, color: :string, brief_md: :text }.freeze
+      FIELDS = { name: :string, color: :string, brief_md: :text, weekly_minutes: :nullable_integer }.freeze
 
       def create
         fields = body_fields(FIELDS)

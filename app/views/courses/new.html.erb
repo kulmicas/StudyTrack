@@ -1,0 +1,4 @@
+<%= render layout: "shared/form_page", locals: { heading: "Add a course", back: courses_path, back_label: "Courses",
+      hint: ("Have a syllabus? #{link_to("Paste it to StudyTrack", onboarding_path, class: "font-semibold text-primary hover:underline")} and it sets up the course for you.".html_safe if Current.user.assistant_ready?) } do %>
+  <%= render "form", submit: "Add course" %>
+<% end %>

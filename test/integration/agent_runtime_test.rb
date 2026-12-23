@@ -251,6 +251,25 @@ class AgentRuntimeTest < ActionDispatch::IntegrationTest
     assert event.reversal
   end
 
+  test "the assistant saves the owner's weekly hours, sees what is left and can clear them" do
+    turn = submit
+    run_script([
+      ->(_) { tool_call("upsert_course", { course_id: @course.id, weekly_minutes: 240 }) },
+      ->(_) { tool_call("upsert_course", { course_id: @course.id, brief_md: "Proofs." }, id: "call_brief") },
+      ->(_) { text_reply("Four hours a week.") }
+    ])
+    assert_equal 240, @course.reload.weekly_minutes
+    target = Agent::ViewContext.new(turn.user).resolve(view: "course", entity_id: @course.id)[:course][:weekly_target]
+    assert_equal [ 240, 240 ], target.values_at(:minutes, :left_minutes)
+
+    submit
+    run_script([
+      ->(_) { tool_call("upsert_course", { course_id: @course.id, weekly_minutes: nil }) },
+      ->(_) { text_reply("Cleared.") }
+    ])
+    assert_nil @course.reload.weekly_minutes
+  end
+
   test "undo and confirmation reject changes to records the owner has since edited" do
     turn = submit
     run_script([

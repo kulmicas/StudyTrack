@@ -8,7 +8,7 @@ Return ONLY valid JSON matching this schema:
       "due_on": "YYYY-MM-DD",
       "due_time": "HH:MM or null",
       "due_timezone": "IANA timezone or null",
-      "kind": "submission | task | gate",
+      "kind": "submission | exam | task | gate",
       "note": "Short source excerpt or rule (optional)"
     }
   ],

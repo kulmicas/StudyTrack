@@ -1,6 +1,6 @@
 <h1><img src="app/assets/images/studytrack-logo.png" alt="StudyTrack" width="320"></h1>
 
-StudyTrack is a self-hosted study planner for one student. Import a syllabus to organize coursework and deadlines, track study time with a timer, and plan tomorrow’s work during an evening check-in. The built-in assistant uses your own AI provider key.
+StudyTrack is a self-hosted study planner for one student. Import a syllabus to organize coursework and deadlines, see where every course stands and what’s due each week, track study time with a timer, and plan tomorrow’s work during an evening check-in. The built-in assistant uses your own AI provider key.
 
 ![Today dashboard with an active timer, daily coursework, and study time by course](docs/today.png)
 

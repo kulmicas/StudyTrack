@@ -1,0 +1,24 @@
+<%# locals: submit: %>
+<%= render RubyUI::Card.new(class: "bg-card p-4 shadow-card sm:p-6") do %>
+  <%= form_with model: @course, class: "space-y-5 text-sm" do |form| %>
+    <div class="grid gap-1.5">
+      <%= form.label :name, class: "font-semibold" %>
+      <%= form.text_field :name, required: true, maxlength: 120, class: field_class %>
+    </div>
+    <div class="grid gap-1.5">
+      <%= form.label :weekly_hours, class: "font-semibold" do %>Hours a week <span class="font-normal text-muted-foreground">Optional</span><% end %>
+      <%= form.number_field :weekly_hours, value: weekly_hours_value(@course), min: 0.25, max: 100, step: 0.25, inputmode: "decimal",
+            class: "#{field_class} tabular-nums sm:max-w-40", aria: { describedby: "weekly-hours-hint" } %>
+      <p id="weekly-hours-hint" class="text-xs text-muted-foreground">What you mean to give this course in a normal week. Courses then shows how much of it is left.</p>
+    </div>
+    <div class="grid gap-1.5">
+      <%= form.label :brief_md, class: "font-semibold" do %>Course brief <span class="font-normal text-muted-foreground">Optional</span><% end %>
+      <%= form.text_area :brief_md, rows: 6, class: "#{field_class} py-2 leading-relaxed", aria: { describedby: "brief-hint" } %>
+      <p id="brief-hint" class="text-xs text-muted-foreground">How it’s graded, what it takes to pass, anything StudyTrack should know when planning.</p>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <%= link_to "Cancel", (@course.persisted? ? course_path(@course) : courses_path), class: "inline-flex min-h-9 items-center rounded-md px-4 font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11" %>
+      <%= render RubyUI::Button.new(type: :submit, class: "max-sm:min-h-11") { submit } %>
+    </div>
+  <% end %>
+<% end %>

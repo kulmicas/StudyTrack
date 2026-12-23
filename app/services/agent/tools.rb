@@ -29,8 +29,8 @@ module Agent
         { study_date: STRING, operation_id: STRING, expected_revision: INTEGER, entries: ALLOCATION_ENTRIES,
           item_ids: { type: "array", items: INTEGER }, matters_most_course_id: { type: %w[integer null] }, decision: { type: "string", enum: %w[agree rest provisional] } },
         %w[study_date operation_id expected_revision entries] ],
-      upsert_course: [ "Create a new course (omit course_id; omit color to assign an unused palette color) or update an existing course from context by passing its course_id. Create new courses first and use the returned id for upsert_commitment and upsert_list.",
-        { course_id: INTEGER, name: STRING, color: STRING, brief_md: STRING }, [] ],
+      upsert_course: [ "Create a new course (omit course_id; omit color to assign an unused palette color) or update an existing course from context by passing its course_id. Create new courses first and use the returned id for upsert_commitment and upsert_list. weekly_minutes is how much time the owner says they want to give the course in a normal week (null to clear); never set it on your own judgment.",
+        { course_id: INTEGER, name: STRING, color: STRING, brief_md: STRING, weekly_minutes: { type: %w[integer null] } }, [] ],
       request_course_archive: [ "Request owner confirmation to archive an active course.",
         { course_id: INTEGER }, %w[course_id] ],
       upsert_list: [ "Create or update a course list and merge supplied items by exact label. Other items stay unchanged.",
@@ -41,7 +41,7 @@ module Agent
       upsert_commitment: [ "Create or update a course commitment by ID. Use an ISO due date. Give a local time (HH:MM) only when the source states one for this commitment.",
         { course_id: INTEGER, commitment_id: INTEGER, title: STRING, due_on: STRING, due_time: STRING, due_timezone: STRING,
           kind: { type: "string", enum: Commitment::KINDS,
-            description: "submission: work handed in (problem set, report). gate: an eligibility requirement that must be met to take or pass something. task: any other dated obligation, including exams." },
+            description: "submission: work handed in (problem set, report). exam: an exam, midterm or test the owner sits. gate: an eligibility requirement that must be met to take or pass something. task: any other dated obligation." },
           note: STRING },
         %w[course_id title due_on] ],
       save_check_in: [ "In a check-in run, save your candid, practical Markdown summary. The first line appears on Today.",
@@ -137,9 +137,10 @@ module Agent
         operation_id:, expected_revision:, item_ids:, decision:, matters_most: matters_most_course_id)
     end
 
-    def upsert_course(course_id: nil, name: nil, color: nil, brief_md: nil)
-      course = Ops::UpsertCourse.call(actor: @turn.actor, course_id: optional_id(course_id), **{ name:, color:, brief_md: }.compact)
-      course.slice(:id, :name, :color, :brief_md)
+    def upsert_course(course_id: nil, name: nil, color: nil, brief_md: nil, **weekly)
+      course = Ops::UpsertCourse.call(actor: @turn.actor, course_id: optional_id(course_id),
+        **{ name:, color:, brief_md: }.compact, **weekly.slice(:weekly_minutes))
+      course.slice(:id, :name, :color, :brief_md, :weekly_minutes)
     end
 
     def request_course_archive(course_id:)

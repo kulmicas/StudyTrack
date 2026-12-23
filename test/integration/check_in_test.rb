@@ -25,6 +25,60 @@ class CheckInTest < ActionDispatch::IntegrationTest
     StudySession.create!(course: @math, started_at: Time.utc(2026, 11, 29, 9), ended_at: Time.utc(2026, 11, 29, 9, 40), source: "manual")
   end
 
+  test "the evening check-in leads Today and is marked on every page until it is done" do
+    travel_to(MORNING) do
+      get root_path
+      assert_select "[data-check-in-reminder]", count: 0
+      assert_select "[data-study-clock-evening-value='#{StudyDay.new(User.sole).evening_at(@today).to_f * 1000}']"
+      get courses_path
+      assert_select "[data-check-in-due]", count: 0
+    end
+
+    travel_to(Time.utc(2026, 11, 29, 20)) do
+      Ops::StartTimer.call(actor: "owner", course_id: @math.id)
+      get root_path
+      assert_select "[data-check-in-reminder]", /How did today go\?.*40 min studied, 1 h 30 min planned/m
+      assert_select "[data-check-in-reminder] form[action='#{check_in_agent_chat_path}']" do
+        assert_select "input[name='check_in[study_date]'][value='#{@today.iso8601}']"
+        assert_select "input[name='check_in[my_rating]'][required]", 5
+        assert_select "#check-in-questions[hidden]" do
+          assert_select "textarea[name='check_in[my_words]']"
+          assert_select "input[name='check_in[obstacles][]'][type=checkbox]", CheckIn::OBSTACLES.size
+          assert_select "input[name='check_in[tomorrow_load]']", 3
+          assert_select "select[name='check_in[tomorrow_focus]']"
+          assert_select "textarea[name='check_in[notes_for_tomorrow]']"
+          assert_select "button", "Check in and plan tomorrow"
+        end
+      end
+      assert_select "[data-study-clock-evening-value]", count: 0
+
+      get courses_path
+      assert_select "a[data-check-in-due][href='#{check_in_path}']", "Check in"
+      assert_select "aside nav[aria-label='Main navigation'] a[href='#{check_in_path}']", /Check-in\s*Due/
+
+      get check_in_path
+      assert_select "a[data-check-in-due]", count: 0
+
+      Ops::SaveCheckIn.call(actor: "owner", study_date: @today, my_rating: 3, tomorrow_load: "light")
+      get root_path
+      assert_select "[data-check-in-reminder], [data-check-in-due]", count: 0
+      get check_in_path(revise: 1)
+      assert_select "input[name='check_in[my_rating]'][value='3'][checked]"
+    end
+  end
+
+  test "the morning after a missed check-in offers to close that day, and one tap plans the new one" do
+    travel_to(Time.utc(2026, 11, 30, 9)) do
+      get root_path
+      assert_select "[data-missed-check-in] a[href=?]", check_in_path(study_date: "2026-11-29"), text: "Close Sunday"
+      assert_select "form[action='#{agent_chat_path}'] input[name=plan_date][value='2026-11-30']"
+      assert_enqueued_jobs(1) do
+        post agent_chat_path, params: { view: "today", plan_date: "2026-11-30", message: "Plan today for me." }
+      end
+      assert_match(/2026-11-30/, AgentTurn.last.message)
+    end
+  end
+
   test "Today links to the check-in page, which shows the day's facts and the form" do
     travel_to(MORNING) do
       get root_path

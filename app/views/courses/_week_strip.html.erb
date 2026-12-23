@@ -1,0 +1,16 @@
+<%# The next weeks side by side with a block per deadline in its course's colour, so a pile-up shows
+    before it arrives. The list below says the same in words. locals: overview:, palette: %>
+<% peak = [ overview.strip.map { |week| week.commitments.size }.max, 3 ].max %>
+<ol class="grid grid-cols-8 gap-1.5 rounded-xl border border-border bg-card px-3 pb-3 pt-4 shadow-card sm:gap-3 sm:px-5" role="list" aria-hidden="true">
+  <% overview.strip.each_with_index do |week, index| %>
+    <li class="flex min-w-0 flex-col items-center gap-1.5">
+      <span class="flex w-full flex-col-reverse items-stretch gap-1" style="min-height: <%= peak * 16 %>px">
+        <% week.commitments.each do |commitment| %>
+          <span class="h-3 rounded-[3px] <%= palette.fill(commitment.course) %>" title="<%= commitment.title %> · <%= commitment.course.name %> · <%= commitment.due_on.strftime("%-d %b") %>"></span>
+        <% end %>
+        <% if week.commitments.empty? %><span class="h-1 rounded-full bg-muted"></span><% end %>
+      </span>
+      <span class="text-center text-[11px] leading-4 <%= index.zero? ? "font-bold text-emphasis" : "text-muted-foreground" %>"><%= week.starts_on.strftime("%-d") %><span class="max-sm:block"> <%= week.starts_on.strftime("%b") %></span></span>
+    </li>
+  <% end %>
+</ol>

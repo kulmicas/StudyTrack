@@ -11,10 +11,10 @@ class TodayDashboard
 
   attr_reader :date, :activity, :allocations, :palette, :result
 
-  def initialize(study_day:, date:, now:, activity:, allocations:, plan:, running:, check_in_state:, evening:, has_courses: Course.active.exists?)
+  def initialize(study_day:, date:, now:, activity:, allocations:, plan:, running:, has_courses: Course.active.exists?)
     @study_day, @date, @now = study_day, date, now
     @activity, @allocations, @plan, @running = activity, allocations, plan, running
-    @check_in_state, @evening, @has_courses = check_in_state, evening, has_courses
+    @has_courses = has_courses
     @result = PlanResult.for_date(study_day:, date:, activity:)
     @palette = CoursePalette.new
   end
@@ -128,8 +128,7 @@ class TodayDashboard
       running_minutes: @running ? ((@now - @running.started_at) / 60).floor : 0,
       planned_minutes:, studied_minutes: activity.total_minutes, courses_planned: result.targets.size,
       minutes_left: result.minutes_left, percent: result.percent, plan_complete: result.complete?, matters_most:,
-      due_soon:, evening: @evening, check_in_open: @check_in_state.in?([ :open, :failed ]),
-      rest_day: @plan.rest?, plan_exists: @plan.persisted?, sessions_today: activity.sessions.any?,
+      due_soon:, rest_day: @plan.rest?, plan_exists: @plan.persisted?, sessions_today: activity.sessions.any?,
       has_courses: @has_courses
     ))
   end

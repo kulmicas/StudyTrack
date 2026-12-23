@@ -31,6 +31,13 @@ module ShellHelper
     @shell_palette ||= CoursePalette.new(courses.map { |course| CoursePalette::Entry.new(course.fetch(:id), course.fetch(:color)) })
   end
 
+  # A check-in is waiting, so every page but the check-in itself says so.
+  def shell_check_in_due?
+    return @shell_check_in_due if defined?(@shell_check_in_due)
+
+    @shell_check_in_due = CheckInReminder.new(Current.user).due?
+  end
+
   def shell_nav_class(current, inactive:)
     [
       "flex min-w-0 items-center rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2",

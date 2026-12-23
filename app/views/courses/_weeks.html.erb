@@ -1,0 +1,28 @@
+<%# Hours a week on this course, with the weekly target as a line. locals: weeks:, course:, palette: %>
+<% minutes = weeks.map { |week| week.minutes_for(course) } %>
+<% peak = [ *minutes, course.weekly_minutes.to_i, 60 ].max %>
+<section aria-labelledby="course-weeks" class="flex min-w-0 flex-col">
+  <h2 id="course-weeks" class="text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-muted-foreground">Last <%= weeks.size %> weeks</h2>
+  <div class="relative mt-3">
+    <% if course.weekly_minutes %>
+      <%# Sits over the bars' own area: the labels above (20px) and below (22px) are outside it. %>
+      <div class="pointer-events-none absolute inset-x-0 bottom-[22px] top-5" aria-hidden="true">
+        <div class="absolute inset-x-0 border-t border-dashed border-foreground/50" style="bottom: <%= (100.0 * course.weekly_minutes / peak).round(1) %>%"></div>
+      </div>
+    <% end %>
+    <ol class="grid h-[190px] gap-1.5 sm:gap-3" style="grid-template-columns: repeat(<%= weeks.size %>, minmax(0, 1fr))" role="list" aria-label="Time studied per week">
+      <% weeks.zip(minutes).each do |week, studied| %>
+        <% current = week.equal?(weeks.last) %>
+        <li class="flex min-w-0 flex-col items-center">
+          <span class="sr-only"><%= current ? "This week" : "Week of #{week.first.strftime("%-d %B")}" %>: <%= studied.positive? ? minutes_label(studied) : "no study" %>.</span>
+          <span class="mt-5 flex w-full min-h-0 flex-1 flex-col items-center justify-end" aria-hidden="true">
+            <span class="relative -mt-5 h-5 whitespace-nowrap bg-card px-0.5 text-[11px] leading-5 tabular-nums text-muted-foreground"><%= compact_minutes(studied) %></span>
+            <span class="block w-full max-w-11 shrink-0 rounded-t-[3px] <%= studied.positive? ? palette.fill(course) : "bg-muted" %>" style="height: <%= [ (100.0 * studied / peak).round(1), 2 ].max %>%"></span>
+          </span>
+          <span class="h-[22px] whitespace-nowrap pt-1 text-[11px] leading-4 <%= current ? "font-bold text-emphasis" : "text-muted-foreground" %>" aria-hidden="true"><%= week.first.strftime("%-d/%-m") %></span>
+        </li>
+      <% end %>
+    </ol>
+  </div>
+  <% if course.weekly_minutes %><p class="mt-1 text-[11px] text-muted-foreground">The dashed line is your <%= minutes_label(course.weekly_minutes) %> a week.</p><% end %>
+</section>

@@ -13,19 +13,26 @@ class BackupFile
     raise Invalid, "That file is not a SQLite database." unless File.binread(path, HEADER.bytesize) == HEADER
   end
 
+  # Whether a backup comes from an earlier version, so it needs that version's later migrations before
+  # validate! can hold it to the current schema. Rejects anything that isn't an intact StudyTrack
+  # database, or that this version doesn't know.
+  def self.outdated?(database)
+    check_origin!(database)
+    release = release_versions
+    versions = self.versions(database)
+    unless versions.any? && versions == release.first(versions.size)
+      raise Invalid, "That backup is from a newer or different version of StudyTrack. Update StudyTrack, then restore it."
+    end
+
+    versions.size < release.size
+  rescue SQLite3::Exception
+    raise Invalid, "That file is not a readable SQLite database."
+  end
+
   def self.validate!(database, against:)
-    unless database.execute("PRAGMA integrity_check") == [ [ "ok" ] ]
-      raise Invalid, "That backup is damaged and cannot be restored."
-    end
-
-    schema = self.schema(database)
-    unless schema.any? { |type, name, _| type == "table" && name == "schema_migrations" }
-      raise Invalid, "That file is not a StudyTrack backup."
-    end
-
-    release_versions = ApplicationRecord.connection_pool.migration_context.migrations.map { |migration| migration.version.to_s }.sort
+    schema = check_origin!(database)
     if versions(database) != versions(against) || versions(database) != release_versions
-      raise Invalid, "That backup is from a different version of StudyTrack. Use a backup made with this version."
+      raise Invalid, "That backup is from a different version of StudyTrack. Upload it again to restore it."
     end
 
     unless schema == self.schema(against)
@@ -39,6 +46,24 @@ class BackupFile
     validate_owner!(database)
   rescue SQLite3::Exception
     raise Invalid, "That file is not a readable SQLite database."
+  end
+
+  def self.check_origin!(database)
+    unless database.execute("PRAGMA integrity_check") == [ [ "ok" ] ]
+      raise Invalid, "That backup is damaged and cannot be restored."
+    end
+
+    schema = self.schema(database)
+    # StudyTrack has only tables and indexes. A trigger or view would run during the migrations.
+    unless schema.any? { |type, name, _| type == "table" && name == "schema_migrations" } &&
+        schema.all? { |type, _, _| type.in?(%w[table index]) }
+      raise Invalid, "That file is not a StudyTrack backup."
+    end
+    schema
+  end
+
+  def self.release_versions
+    ApplicationRecord.connection_pool.migration_context.migrations.map { |migration| migration.version.to_s }.sort
   end
 
   def self.schema(database)
@@ -97,5 +122,5 @@ class BackupFile
     raise Invalid, "That backup's AI settings could not be decrypted. Use the original SECRET_KEY_BASE to restore it."
   end
 
-  private_class_method :schema, :table_definition, :versions, :rows, :validate_owner!
+  private_class_method :check_origin!, :release_versions, :schema, :table_definition, :versions, :rows, :validate_owner!
 end

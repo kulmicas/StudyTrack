@@ -6,20 +6,25 @@
   <nav aria-label="Main navigation" class="my-[18px] grid gap-[3px]">
     <% [
       ["Today", root_path, "house", "today"],
+      ["Check-in", check_in_path, "moon", "check_ins"],
+      ["Courses", courses_path, "book-open", "courses"],
       ["Review", progress_path, "chart-column", "progress"],
       ["Settings", settings_path, "settings", "settings"]
     ].each do |label, path, icon_name, controller| %>
-      <% current = controller_name == controller || current_page?(path) %>
+      <% current = controller == "courses" ? current_page?(path) : controller_name == controller || current_page?(path) %>
       <%= link_to path,
-            class: [shell_nav_class(current, inactive: "text-sidebar-muted"), "min-h-[38px] gap-3 px-2.5 text-xs font-semibold max-sm:min-h-11"],
+            class: [shell_nav_class(current, inactive: "text-sidebar-muted"), "min-h-[38px] px-2.5 text-xs font-semibold max-sm:min-h-11"],
             aria: { current: ("page" if current) } do %>
-        <%= button_label label, icon: icon_name %>
+        <span class="flex items-center gap-3 whitespace-nowrap"><%= button_label label, icon: icon_name %></span>
+        <% if controller == "check_ins" && shell_check_in_due? %>
+          <span class="ml-auto rounded-full px-1.5 text-[11px] font-bold leading-[18px] <%= current ? "bg-sidebar text-sidebar-foreground" : "bg-highlight text-highlight-foreground" %>">Due</span>
+        <% end %>
       <% end %>
     <% end %>
   </nav>
 
-  <nav aria-label="Courses">
-    <p class="px-2.5 pb-[7px] text-[11px] font-bold tracking-[0.16em] text-sidebar-label uppercase">Courses</p>
+  <nav aria-label="My courses">
+    <p class="px-2.5 pb-[7px] text-[11px] font-bold tracking-[0.16em] text-sidebar-label uppercase">My courses</p>
     <% if courses.empty? %>
       <% current = current_page?(onboarding_path) %>
       <%= link_to onboarding_path,

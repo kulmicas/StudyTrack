@@ -1,4 +1,5 @@
 require "digest"
+require "open3"
 require "tempfile"
 
 class DatabaseRestore
@@ -28,6 +29,7 @@ class DatabaseRestore
       generation = SecureRandom.hex(32)
       atomic_write(@pending) do |file|
         FileUtils.cp(source, file)
+        migrate!(file) if open_database(file) { |candidate| BackupFile.outdated?(candidate) }
         open_database(file) do |candidate|
           candidate.transaction do
             ApplicationRecord.with_connection { |connection| BackupFile.validate!(candidate, against: connection.raw_connection) }
@@ -69,6 +71,18 @@ class DatabaseRestore
   end
 
   private
+    # Brings a backup from an earlier version up to this one, on the copy. In a process of its own,
+    # because migrations run on Rails' primary connection and this one belongs to the live database.
+    def migrate!(file)
+      environment = { "RAILS_ENV" => Rails.env, "DATABASE_URL" => "sqlite3:#{ERB::Util.url_encode(file.to_s).gsub("%2F", "/")}" }
+      output, status = Open3.capture2e(environment, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "studytrack:migrate_backup",
+        chdir: Rails.root.to_s)
+      return if status.success?
+
+      Rails.logger.error("Could not update a StudyTrack backup: #{output.last(2000)}")
+      raise BackupFile::Invalid, "That backup is from an earlier version of StudyTrack and could not be updated to this one."
+    end
+
     def activate_pending!
       manifest = read_json(@manifest)
       generation = manifest.fetch("generation")

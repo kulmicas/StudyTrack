@@ -15,7 +15,7 @@ document.addEventListener("turbo:before-render", () => {
 
 export default class extends Controller {
   static targets = ["elapsed", "minutes", "progress", "ring", "duration", "subscription"]
-  static values = { serverNow: Number, rollover: Number, startedAt: Number }
+  static values = { serverNow: Number, rollover: Number, evening: Number, startedAt: Number }
 
   connect() {
     this.refreshing = false
@@ -64,6 +64,11 @@ export default class extends Controller {
       this.refresh()
       return
     }
+    // The evening check-in takes the lead then. An open dialog may hold something the owner typed.
+    if (this.hasEveningValue && now >= this.eveningValue && !document.hidden && !document.querySelector("dialog[open]")) {
+      this.refresh()
+      return
+    }
     if (!this.hasStartedAtValue) return
 
     const dayElapsed = (Math.min(now, this.rolloverValue) - this.serverNowValue) / 1000
@@ -89,7 +94,8 @@ export default class extends Controller {
   }
 
   refresh() {
-    if (this.refreshing) return
+    // Someone is writing in the check-in banner; it catches up when that closes.
+    if (this.refreshing || document.querySelector("#check-in-questions:not([hidden])")) return
 
     this.refreshing = true
     Turbo.visit(window.location.href, { action: "replace" })

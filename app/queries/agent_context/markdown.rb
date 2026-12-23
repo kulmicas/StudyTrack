@@ -59,6 +59,7 @@ class AgentContext
           deadlines = course["next_deadlines"].map { |row| "#{row["title"]} #{row["due_on"]} (#{row["days_left"]}d)" }
           lines << "- **#{course["name"]}** [course #{course["id"]}]#{" (archived)" if course["archived"]}: " \
             "#{hm(course["recorded_minutes"])} of #{hm(course["planned_minutes"])} in window · #{course["open_items"]} open item(s)" \
+            "#{" · this week: #{hm(course.dig("weekly_target", "recorded_minutes"))} of the #{hm(course.dig("weekly_target", "minutes"))} target" if course["weekly_target"]}" \
             "#{" · next: #{deadlines.join("; ")}" if deadlines.any?}"
         end
         lines << "- none" if @doc["courses"].empty?

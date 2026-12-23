@@ -19,6 +19,18 @@ module UiHelper
     safe_join([ (icon(icon) if icon), text ].compact)
   end
 
+  # Text fields, selects and text areas in the owner's forms.
+  def field_class
+    "min-h-9 w-full min-w-0 rounded-md border border-muted-foreground bg-card px-3 py-1 placeholder:text-muted-foreground " \
+      "focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11"
+  end
+
+  # Quiet links and buttons beside a view's one primary action.
+  def secondary_action_class
+    "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-card px-3 text-xs font-semibold " \
+      "text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring max-sm:min-h-11"
+  end
+
   def minutes_label(minutes)
     minutes = minutes.to_i
     return "#{minutes} min" if minutes < 60

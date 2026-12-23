@@ -39,13 +39,13 @@ class DemoData
     37 => "Good rhythm this week. Mornings work best."
   }.freeze
 
-  def self.load(now: Time.current)
-    new(now:).load
+  def self.load(now: Time.current, timezone: "Europe/Helsinki")
+    new(now:, timezone:).load
   end
 
-  def initialize(now:)
+  def initialize(now:, timezone:)
     @owner = Ops::SetupOwner.call(actor: "owner",
-      owner_attributes: { timezone: "Europe/Helsinki", rollover_hour: 5 },
+      owner_attributes: { timezone:, rollover_hour: 5 },
       courses: COURSES)
     @owner.update!(tour_dismissed_at: now)
     @day = StudyDay.new(@owner)
@@ -67,6 +67,9 @@ class DemoData
 
   private
     def load_coursework
+      { @linear => 360, @organic => 300, @software => 180 }.each do |course, weekly_minutes|
+        Ops::UpsertCourse.call(actor: "owner", course_id: course.id, weekly_minutes:)
+      end
       brief(@linear, "Work through the determinants chapter and hand in each problem set on Moodle.")
       brief(@organic, "Finish the lab report sections and keep the reaction mechanisms in review.")
       brief(@software, "Ship the login flow, then keep the project board and the test suite green.")
@@ -74,9 +77,9 @@ class DemoData
 
       cutoff(@linear, "PS3", @today - 2, kind: "submission", note: "Hand in on Moodle. The outcome is not recorded yet.")
       cutoff(@linear, "PS4 Determinants", @today + 3, kind: "submission", note: "Hand in the worked solutions on Moodle.")
-      cutoff(@linear, "Midterm", @today + 10)
+      cutoff(@linear, "Midterm", @today + 10, kind: "exam")
       cutoff(@organic, "Lab report 5", @today + 5, kind: "submission")
-      cutoff(@history, "Final exam", @today + 18)
+      cutoff(@history, "Final exam", @today + 18, kind: "exam")
       resolved(@linear, "PS1", @today - 30, "met")
       resolved(@linear, "PS2", @today - 16, "met")
       resolved(@organic, "Lab report 4", @today - 12, "missed")
@@ -122,7 +125,7 @@ class DemoData
 
     def cutoff(course, title, date, kind: "task", note: nil)
       Ops::UpsertCommitment.call(actor: "owner", course_id: course.id, title:, due_on: date,
-        due_time: "16:00", due_timezone: "Europe/Helsinki", kind:, note:)
+        due_time: "16:00", due_timezone: @owner.timezone, kind:, note:)
     end
 
     def resolved(course, title, date, outcome)
